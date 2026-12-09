@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feasibility Prover</title>
+<link rel="stylesheet" href="../fonts/inter.css">   <!-- Inter, bundled (Krishna, 11 Nov) -->
+<!-- Act 3 of the Review 2 piece: the Feasibility Prover, re-skinned (first pass, 10 Nov night, for Krishna to judge).
+     Brief from the crit: the old screen was too intense, too much text and data at once. The data is already proven, so it
+     becomes an optional layer. On screen now: one question, one bar (this farm's pumping against its safe share), one
+     control (the monsoon crop, paddy to maize), one verdict. Press D (or the button) for the data panel: block choice,
+     farm size and litres, the block's trend, the range across field studies, and what is measured, assumed and not built.
+     The model is unchanged from the Prover v0.2 (water side only): data.js is copied verbatim from
+     A5_Positioning/Storyboard/prover_white.html. The live Prover site is not touched.
+     Two parts (Krishna, 11 Nov). Part 1: choose the block (click or up/down) and the farm size; -> starts part 2, the simulator.
+     Keys in part 2: → / ← move 10% of the paddy to maize and back (hold to keep going); ← at 100% paddy returns to part 1;
+     D opens or closes the data; Esc closes it. Layout units: px of a 1920 x 1080 screen, like the collage page. -->
+<style>
+  :root { --red:#c8102e; --ink:#000; --grey:#6b6b6b; --pale:#ececec;
+          --u: min(calc(100vw / 1920), calc(100vh / 1080)); --oy: calc((100vh - 1080 * var(--u)) / 2); }
+  html, body { margin:0; height:100%; background:#fff; color:var(--ink); overflow:hidden;
+               font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  body { opacity:0; transition:opacity .5s ease; }
+  body.in { opacity:1; }
+  .abs { position:fixed; }
+  /* the card, same place and type as the collage cards */
+  #card { left:calc(30 * var(--u)); top:calc(var(--oy) + 30 * var(--u)); width:calc(900 * var(--u)); }
+  /* the axonometric soil block with the crops (right half) */
+  #axo { left:calc(940 * var(--u)); top:calc(var(--oy) + 150 * var(--u)); width:calc(940 * var(--u)); height:calc(600 * var(--u)); }
+  #axoKey { left:calc(940 * var(--u)); top:calc(var(--oy) + 760 * var(--u)); width:calc(940 * var(--u)); text-align:center;
+            font-size:calc(13 * var(--u)); color:var(--grey); }
+  .kicker { color:var(--red); font-weight:700; font-size:calc(15 * var(--u)); letter-spacing:.1em; text-transform:uppercase; }
+  .title { font-weight:800; font-style:italic; font-size:calc(34 * var(--u)); line-height:1.15; text-transform:uppercase;
+           margin:calc(8 * var(--u)) 0 calc(12 * var(--u)); }
+  .body { font-size:calc(16 * var(--u)); line-height:1.45; max-width:calc(900 * var(--u)); }
+  .source { color:var(--grey); font-size:calc(12 * var(--u)); margin-top:calc(10 * var(--u)); }
+  /* the big number and the bar */
+  #big { left:calc(30 * var(--u)); top:calc(var(--oy) + 250 * var(--u)); }
+  #big .num { font-weight:800; font-size:calc(150 * var(--u)); line-height:.9; color:var(--red); font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+  #big .cap { font-size:calc(20 * var(--u)); font-weight:600; margin-top:calc(10 * var(--u)); }
+  #bar { left:calc(30 * var(--u)); top:calc(var(--oy) + 812 * var(--u)); width:calc(1860 * var(--u)); height:calc(48 * var(--u)); background:var(--pale); }
+  #bar .safe, #bar .over { position:absolute; top:0; height:100%; }
+  #bar .safe { left:0; background:#000; }
+  #bar .over { background:var(--red); }
+  #bar .limit { position:absolute; top:calc(-14 * var(--u)); bottom:calc(-14 * var(--u)); border-left:calc(2 * var(--u)) dashed #000; }
+  #ticks { left:calc(30 * var(--u)); top:calc(var(--oy) + 872 * var(--u)); width:calc(1860 * var(--u)); height:calc(20 * var(--u)); }
+  #ticks span { position:absolute; transform:translateX(-50%); font-size:calc(13 * var(--u)); color:var(--grey); white-space:nowrap; }
+  #ticks span.lim { color:#000; font-weight:700; }
+  /* the one control */
+  #crop { left:calc(160 * var(--u)); top:calc(var(--oy) + 918 * var(--u)); width:calc(1600 * var(--u)); }   /* centred on the page (Krishna, 11 Nov) */
+  #crop .ends { display:flex; justify-content:space-between; font-size:calc(15 * var(--u)); font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+  #mix { width:100%; margin:calc(10 * var(--u)) 0 0; -webkit-appearance:none; appearance:none; height:calc(4 * var(--u)); background:#000; outline:none; }
+  #mix::-webkit-slider-thumb { -webkit-appearance:none; width:calc(26 * var(--u)); height:calc(26 * var(--u)); border-radius:50%; background:#000; border:calc(4 * var(--u)) solid #fff; box-shadow:0 0 0 calc(1.5 * var(--u)) #000; cursor:grab; }
+  #mix::-moz-range-thumb { width:calc(22 * var(--u)); height:calc(22 * var(--u)); border-radius:50%; background:#000; border:calc(4 * var(--u)) solid #fff; }
+  #crop .read { text-align:center; font-size:calc(16 * var(--u)); margin-top:calc(14 * var(--u)); font-variant-numeric:tabular-nums; }
+  /* the verdict */
+  #verdict { left:calc(30 * var(--u)); top:calc(var(--oy) + 500 * var(--u)); width:calc(840 * var(--u));
+             font-size:calc(28 * var(--u)); font-weight:700; line-height:1.25; }
+  #verdict small { display:block; font-size:calc(14 * var(--u)); font-weight:400; color:var(--grey); margin-top:calc(8 * var(--u)); }
+  /* the button that opens the data */
+  #open { right:calc(30 * var(--u)); bottom:calc(var(--oy) + 30 * var(--u)); font:inherit; font-size:calc(13 * var(--u)); font-weight:700;
+          letter-spacing:.1em; text-transform:uppercase; background:#fff; border:calc(1.5 * var(--u)) solid #000;
+          padding:calc(8 * var(--u)) calc(14 * var(--u)); cursor:pointer; }
+  /* the data layer: a panel from the right */
+  #panel { right:0; top:0; height:100vh; width:calc(640 * var(--u)); background:#fff; border-left:calc(1.5 * var(--u)) solid #000;
+           transform:translateX(102%); transition:transform .45s cubic-bezier(.2,.7,.2,1); overflow-y:auto; box-sizing:border-box;
+           padding:calc(30 * var(--u)) calc(36 * var(--u)) calc(60 * var(--u)); z-index:3; }
+  #panel.on { transform:none; }
+  #panel h2 { font-size:calc(15 * var(--u)); letter-spacing:.1em; text-transform:uppercase; color:var(--red); margin:calc(28 * var(--u)) 0 calc(10 * var(--u)); }
+  #panel h2:first-of-type { margin-top:calc(6 * var(--u)); }
+  #panel p, #panel li { font-size:calc(14 * var(--u)); line-height:1.5; margin:0 0 calc(8 * var(--u)); }
+  #panel .lbl { font-weight:700; }
+  #panel .close { position:absolute; right:calc(24 * var(--u)); top:calc(22 * var(--u)); font:inherit; font-size:calc(13 * var(--u)); background:none; border:none; cursor:pointer; text-decoration:underline; }
+  #map { width:100%; height:auto; display:block; }
+  #map path { stroke:#fff; stroke-width:2; cursor:pointer; }
+  #map text { font-size:15px; text-anchor:middle; pointer-events:none; font-weight:600; }
+  .row { display:flex; justify-content:space-between; font-size:calc(14 * var(--u)); padding:calc(6 * var(--u)) 0; border-bottom:1px solid var(--pale); }
+  .row b { font-variant-numeric:tabular-nums; }
+  #land { width:100%; accent-color:#000; }
+  #trend { width:100%; height:calc(140 * var(--u)); display:block; }
+  /* PART 1 (Krishna, 11 Nov): choose the farm (block and size), then the simulator is part 2. Same template as the rest. */
+  #setup { position:fixed; inset:0; background:#fff; z-index:2; transition:opacity .45s ease; }
+  #setup.off { opacity:0; pointer-events:none; }
+  #setup .card { position:absolute; left:calc(30 * var(--u)); top:calc(var(--oy) + 30 * var(--u)); width:calc(900 * var(--u)); }
+  #sMap { position:absolute; left:calc(1010 * var(--u)); top:calc(var(--oy) + 110 * var(--u)); height:calc(860 * var(--u)); width:auto; }
+  #sMap path { stroke:#000; stroke-width:1.5; stroke-linejoin:round; cursor:pointer; transition:fill .25s; }
+  #sMap text.s { fill:#fff; stroke:none; }
+  #sMap path.selO { animation:selPulse .35s ease-out; }   /* a short pulse when a block is chosen */
+  @keyframes selPulse { from { stroke-width:9; } to { stroke-width:4; } }
+  #sMap path:hover { stroke:#000; stroke-width:2.5; }
+  #sMap text { font-family:inherit; text-anchor:middle; pointer-events:none; fill:#fff; paint-order:stroke; stroke:#000; stroke-opacity:.8; stroke-width:2.5px; stroke-linejoin:round; }
+  #sMap .n { font-weight:600; } #sMap .v { font-weight:700; }
+  #sMapKey .ramp { display:block; width:calc(300 * var(--u)); height:calc(8 * var(--u)); margin:calc(6 * var(--u)) 0 calc(3 * var(--u));
+                   background:linear-gradient(90deg,#e3242b,#c8102e,#4a1410); }
+  #sMapKey .rampl { display:flex; justify-content:space-between; width:calc(300 * var(--u)); font-size:calc(11 * var(--u)); margin-bottom:calc(6 * var(--u)); }
+  #sMapKey .rampl i { font-style:normal; }
+  #sMap .v { font-variant-numeric:tabular-nums; }
+  #sMapKey { position:absolute; left:calc(1010 * var(--u)); top:calc(var(--oy) + 990 * var(--u)); width:calc(820 * var(--u));
+             font-size:calc(13 * var(--u)); color:var(--grey); }
+  #sFarm { position:absolute; left:calc(30 * var(--u)); top:calc(var(--oy) + 330 * var(--u)); width:calc(820 * var(--u)); }
+  #sFarm .lab { font-size:calc(15 * var(--u)); font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+  #sFarm .num { font-weight:800; font-size:calc(150 * var(--u)); line-height:.9; letter-spacing:-.02em; font-variant-numeric:tabular-nums; margin-top:calc(14 * var(--u)); }
+  #sFarm .num small { font-size:calc(40 * var(--u)); font-weight:700; letter-spacing:0; margin-left:calc(12 * var(--u)); }
+  #sLand { width:100%; margin:calc(26 * var(--u)) 0 calc(8 * var(--u)); -webkit-appearance:none; appearance:none; height:calc(4 * var(--u)); background:#000; outline:none; }
+  #sLand::-webkit-slider-thumb { -webkit-appearance:none; width:calc(26 * var(--u)); height:calc(26 * var(--u)); border-radius:50%; background:#000; border:calc(4 * var(--u)) solid #fff; box-shadow:0 0 0 calc(1.5 * var(--u)) #000; cursor:grab; }
+  #sFarm .ends { display:flex; justify-content:space-between; font-size:calc(13 * var(--u)); color:var(--grey); }
+  #sRead { position:absolute; left:calc(30 * var(--u)); top:calc(var(--oy) + 700 * var(--u)); width:calc(820 * var(--u)); font-size:calc(20 * var(--u)); line-height:1.45; }
+  #sRead b { font-weight:700; } #sRead .red { color:var(--red); font-weight:700; }
+  #sGo { position:absolute; left:calc(30 * var(--u)); top:calc(var(--oy) + 960 * var(--u)); font:inherit; font-size:calc(15 * var(--u)); font-weight:700;
+         letter-spacing:.1em; text-transform:uppercase; background:#000; color:#fff; border:none; padding:calc(14 * var(--u)) calc(22 * var(--u)); cursor:pointer; }
+  #litres { font-size:calc(16 * var(--u)); font-weight:400; color:var(--grey); margin-top:calc(8 * var(--u)); font-variant-numeric:tabular-nums; }
+  /* PART 3 (22 Nov): the levers. Working layout only, plain, in the page's existing type; Krishna designs the look in Figma. */
+  #levers { position:fixed; inset:0; background:#fff; z-index:2; transition:opacity .45s ease; opacity:0; pointer-events:none; }
+  #levers.on { opacity:1; pointer-events:auto; }
+  #levers .card { position:absolute; left:calc(30 * var(--u)); top:calc(var(--oy) + 30 * var(--u)); width:calc(1300 * var(--u)); }
+  #lvCtl { position:absolute; left:calc(30 * var(--u)); top:calc(var(--oy) + 250 * var(--u)); width:calc(860 * var(--u)); }
+  #lvOut { position:absolute; left:calc(1010 * var(--u)); top:calc(var(--oy) + 250 * var(--u)); width:calc(860 * var(--u)); }
+  #levers h3 { font-size:calc(15 * var(--u)); font-weight:700; letter-spacing:.1em; text-transform:uppercase; margin:calc(22 * var(--u)) 0 calc(6 * var(--u)); }
+  #levers h3:first-child { margin-top:0; }
+  .lv { display:grid; grid-template-columns:1fr calc(200 * var(--u)); align-items:center; column-gap:calc(16 * var(--u));
+        font-size:calc(16 * var(--u)); padding:calc(6 * var(--u)) 0; }
+  .lv input[type=range] { grid-column:1 / 3; width:100%; accent-color:#000; margin:calc(4 * var(--u)) 0 0; }
+  .lv b { text-align:right; font-variant-numeric:tabular-nums; }
+  .lv select, .lv input[type=checkbox] { font:inherit; font-size:calc(15 * var(--u)); accent-color:#000; justify-self:end; }
+  .lv .asm { font-size:calc(11 * var(--u)); font-weight:700; letter-spacing:.08em; border:1px solid #000; padding:0 calc(4 * var(--u)); margin-left:calc(6 * var(--u)); }
+  #lvRows .row { font-size:calc(16 * var(--u)); padding:calc(9 * var(--u)) 0; }
+  #lvRows .row span:first-child { flex:1; } #lvRows .row b { width:calc(190 * var(--u)); text-align:right; }
+  #lvRows .head { color:var(--grey); font-weight:700; font-size:calc(13 * var(--u)); letter-spacing:.08em; text-transform:uppercase; }
+  #lvCond { font-size:calc(26 * var(--u)); font-weight:700; line-height:1.3; margin-top:calc(24 * var(--u)); }
+  #lvCond small { display:block; font-size:calc(14 * var(--u)); font-weight:400; color:var(--grey); margin-top:calc(8 * var(--u)); }
+  #lvBench { margin-top:calc(26 * var(--u)); }
+  #lvBench .row { font-size:calc(14 * var(--u)); } #lvBench .row.me { font-weight:700; }
+  #lvNote { position:absolute; left:calc(30 * var(--u)); top:calc(var(--oy) + 1010 * var(--u)); width:calc(1860 * var(--u)); font-size:calc(12 * var(--u)); color:var(--grey); }
+</style>
+</head>
+<body>
+<section id="setup" aria-label="Part 1: choose the farm">
+  <div class="card">
+    <div class="kicker">Part 1 of 3 · your farm</div>
+    <div class="title">Where is the farm, and how big?</div>
+    <div class="body">Choose a block in Sangrur and Barnala, and the size of the farm. The farm takes its block's share of the groundwater by area; the simulator then asks how much of its paddy would have to go.</div>
+  </div>
+  <div id="sFarm"><div class="lab">Size of the farm</div><div class="num"><span id="sAcres">5</span><small id="sUnit">acres</small></div>
+    <input id="sLand" type="range" min="1" max="25" step="1" value="5" aria-label="Farm size in acres"><div class="ends"><span>1 acre</span><span>25 acres</span></div></div>
+  <div id="sRead"></div>
+  <button id="sGo">Run the simulator →</button>
+  <svg id="sMap" viewBox="-6 -6 612 655" aria-label="The 11 blocks; click one to place the farm"></svg>
+  <div id="sMapKey"><span class="ramp"></span><span class="rampl"><i>100%</i><i>245%</i><i>390%</i></span>The 11 blocks, with the share of their safe limit they pump (CGWB 2025–26), coloured as in the hook. Solid, heavy outline = the farm's block. ↑ ↓ or click to choose.</div>
+</section>
+
+<div id="card" class="abs">
+  <div class="kicker" id="kicker">Part 2 of 3 · one farm</div>
+  <div class="title">How much paddy would have to go?</div>
+  <div class="body">One hypothetical farm takes its block's share of groundwater. Today it grows paddy in the monsoon and wheat in winter. Move its monsoon crop from paddy to maize, and watch what it pumps against what the ground can give back.</div>
+  <div class="source">Central Ground Water Board assessment 2025–26; irrigation measured in field studies in Punjab and Haryana. Press D, or open the data, to see how it is worked out.</div>
+</div>
+
+<canvas id="axo" class="abs" aria-label="The farm as a block of soil: 100 plants, paddy or maize"></canvas>
+<div id="axoKey" class="abs">Each plant is 1% of the farm</div>
+<div id="big" class="abs"><div class="num" id="num">390%</div><div class="cap" id="cap">of its safe share of groundwater, pumped every year</div><div id="litres"></div></div>
+<div id="bar" class="abs"><div class="safe" id="safe"></div><div class="over" id="over"></div><div class="limit" id="limit"></div></div>
+<div id="ticks" class="abs"></div>
+
+<div id="crop" class="abs">
+  <div class="ends"><span>Paddy</span><span>Maize</span></div>
+  <input id="mix" type="range" min="0" max="100" step="1" value="0" aria-label="Share of the monsoon paddy switched to maize">
+  <div class="read" id="read">Monsoon crop: 100% paddy</div>
+</div>
+
+<section id="levers" aria-label="Part 3: what would the system have to change">
+  <div class="card">
+    <div class="kicker" id="lvKicker">Part 3 of 3 · the levers</div>
+    <div class="title">What would the system have to change?</div>
+    <div class="body">The crops can bring the farm within its share, but it earns less. Pull the levers the state controls, and see what it would take to leave this farm no worse off than today.</div>
+  </div>
+  <div id="lvCtl">
+    <h3>The crops</h3>
+    <div class="lv"><span>Monsoon: paddy → maize</span><b id="lvMV"></b><input id="lvM" type="range" min="0" max="100" step="10" aria-label="Share of paddy switched to maize"></div>
+    <div class="lv"><span>Winter alternative to wheat</span><select id="lvAlt"><option value="mustard">Mustard</option><option value="gram">Gram (chickpea)</option></select></div>
+    <div class="lv"><span>Winter: wheat → <span id="lvAltN">mustard</span></span><b id="lvWV"></b><input id="lvW" type="range" min="0" max="100" step="10" value="0" aria-label="Share of wheat switched"></div>
+    <h3>The levers</h3>
+    <div class="lv"><label for="lvGP">A · The state buys the new crops at the support price</label><input id="lvGP" type="checkbox"></div>
+    <div class="lv"><span>Without A, they sell below the support price by<span class="asm">ASSUMED</span></span><b id="lvGapV"></b><input id="lvGap" type="range" min="0" max="50" step="5" value="15" aria-label="Market price below the support price"></div>
+    <div class="lv"><label for="lvInc">C · Punjab's maize incentive: ₹17,500 for each hectare moved from paddy to maize<span class="asm">PRESS</span></label><input id="lvInc" type="checkbox"></div>
+    <div class="lv"><label for="lvPow">D · Free power paid as cash: the farm keeps today's power subsidy as money and pays for the power it uses<span class="asm">PRESS</span></label><input id="lvPow" type="checkbox"></div>
+    <div class="lv"><span>B · Paid for each 1,000 litres of groundwater not pumped</span><b id="lvPayV"></b><input id="lvPay" type="range" min="0" max="40" step="1" value="0" aria-label="Payment per 1,000 litres not pumped"></div>
+  </div>
+  <div id="lvOut">
+    <div id="lvRows"></div>
+    <div id="lvCond"></div>
+    <div id="lvBench"></div>
+  </div>
+  <div id="lvNote">Gross income before costs: district yield × price (support prices, PIB 2026–27). Paddy and wheat are always bought at the support price. Water as in part 2; mustard and gram are estimates. C and D (2 Dec): press figures, two reports each; primary documents to download (PSERC tariff order; Punjab's maize notice). Costs, the loan, price risk and lower recharge are not yet in. Sources: the data panel, Data_Verification/04_income and Review3_Propose/MONEY_FIGURES_CHECK_2026-11-30.md.</div>
+</section>
+
+<div id="verdict" class="abs"></div>
+<button id="open" class="abs">The data (D)</button>
+
+<aside id="panel" class="abs" aria-label="The data behind the Prover">
+  <button class="close" id="close">Close (D)</button>
+  <h2>The block</h2>
+  <p>Sangrur and Barnala, by groundwater assessment unit. Tap a block to move the farm there. Darker grey = pumped further beyond its safe limit; black = the farm's block.</p>
+  <svg id="map" viewBox="-6 -6 612 655"></svg>
+  <p id="blockLine"></p>
+
+  <h2>The farm</h2>
+  <p><span class="lbl">Land:</span> <span id="landV">5 acres</span>. Changes the litres, not the percentage: the farm's safe share grows with its area.</p>
+  <input id="land" type="range" min="1" max="25" step="1" value="5" aria-label="Farm size in acres">
+  <div class="row"><span>Water it can pump safely, a year</span><b id="fSafe"></b></div>
+  <div class="row"><span>Water it pumps with this crop mix</span><b id="fNow"></b></div>
+  <div class="row"><span>Cut needed to reach the safe limit</span><b id="fCut"></b></div>
+
+  <h2>The block since 2019</h2>
+  <p>Pumping as a share of the safe limit, each assessment year. Dashed line: the limit.</p>
+  <svg id="trend" viewBox="0 0 640 150" preserveAspectRatio="none"></svg>
+
+  <h2>If every paddy field switched</h2>
+  <p id="rangeLine"></p>
+
+  <h2>Measured</h2>
+  <p>Safe limit, pumping, trend and block outlines: Central Ground Water Board assessment, 2019–20 to 2025–26, via the INGRES portal. Outlines simplified.</p>
+  <h2>Measured elsewhere</h2>
+  <p>Irrigation applied, mm a season, low / central / high. Paddy 1,200 / 1,550 / 1,900. Monsoon maize 110 / 250 / 450. Wheat 320 / 400 / 460. Seven paddy and maize readings from research plots in Punjab and Haryana, none in Sangrur or Barnala: Gulati et al. 2022; Jat et al. 2019; Gupta et al. 2023. Maize high figure derived from the PAU guide, not measured.</p>
+  <h2>Assumed</h2>
+  <p>The farm takes an equal share of its block's water by area. Today's pumping reflects paddy then wheat on all of its land. The safe limit is held fixed, though pumping less also means less water seeping back, so the gain from switching is overstated. Canal water is not yet separated.</p>
+  <h2>Not built</h2>
+  <p>Loan, prices, yields, costs, soil and climate. The farmer is hypothetical and declared as such. Next test: once a loan must be repaid, does any crop but paddy cover it?</p>
+</aside>
+
+<script src="data.js"></script>
+<script src="money.js?v=2dec"></script>
+<script>
+// ---------- the model: unchanged from the Prover v0.2 ----------
+const ACRE_HA = 0.4047, HAM_M3 = 10000;
+const stageNow = b => b[4] / b[3] * 100;                                  // pumping as % of the safe limit, 2025-26
+const factor = (m, N = NEED) => (m * N.maize + (1 - m) * N.paddy + N.wheat) / (N.paddy + N.wheat);
+const breakEven = (stage, N = NEED) => (N.paddy + N.wheat) * (1 - 100 / stage) / (N.paddy - N.maize);   // share of paddy to switch; > 1 = not reachable
+const $ = id => document.getElementById(id);
+const fmtML = m3 => (m3 / 1000).toFixed(1) + " million litres";
+
+// start in the block pumped furthest beyond its limit
+let sel = BLOCKS.reduce((best, b, i) => stageNow(b) > stageNow(BLOCKS[best]) ? i : best, 0);
+let mix = 0, shown = 0;                                                    // mix: target share switched (0-1); shown: eased value on screen
+
+// ticks under the bar: 0, 100 (the limit), 200, 300, 400
+const SCALE = 400;
+$("ticks").innerHTML = [0, 100, 200, 300, 400].map(v =>
+  `<span class="${v === 100 ? "lim" : ""}" style="left:${v / SCALE * 100}%">${v === 100 ? "safe share (100%)" : v + "%"}</span>`).join("");
+$("limit").style.left = (100 / SCALE * 100) + "%";
+
+function render() {
+  const b = BLOCKS[sel], stage = stageNow(b), v = stage * factor(shown), over = v > 100;
+  // big number and bar
+  $("num").textContent = Math.round(v) + "%";
+  $("num").style.color = over ? "var(--red)" : "#000";
+  $("safe").style.width = (Math.min(v, 100) / SCALE * 100) + "%";
+  $("over").style.left = (100 / SCALE * 100) + "%";
+  $("over").style.width = (Math.max(0, Math.min(v, SCALE) - 100) / SCALE * 100) + "%";
+  const acres = +$("land").value, farm = `${acres}-acre farm`;
+  $("kicker").textContent = `Part 2 of 3 · a ${farm} in ${b[0]}`;
+  const safeM3 = b[3] * HAM_M3 / b[2] * acres * ACRE_HA;
+  $("litres").textContent = `About ${(safeM3 * v / 100 / 1e3).toFixed(1)} million litres a year; its safe share is ${(safeM3 / 1e3).toFixed(1)} million.`;
+  const pm = Math.round(shown * 100);
+  if (pm !== axo.count) { axo.count = pm; drawAxo(pm); }        // plants switch one by one as the mix glides
+  $("read").textContent = pm === 0 ? "Monsoon crop: 100% paddy" : pm === 100 ? "Monsoon crop: 100% maize" : `Monsoon crop: ${100 - pm}% paddy, ${pm}% maize`;
+  // verdict
+  const times = (v / 100).toFixed(1), allMaize = stage * factor(1), need = breakEven(stage);
+  let t, small = "";
+  if (pm === 0) {
+    t = `Today a ${farm} in ${b[0]} pumps ${times} times its safe share of groundwater.`;
+    small = need > 1 ? "Move the crop towards maize." : `On the central estimate it reaches its safe share once about ${Math.round(need * 100)}% of its paddy becomes maize.`;
+  } else if (over && pm === 100) {
+    t = `Even with every paddy field switched to maize, it still pumps ${times} times its safe share.`;
+    small = `Central estimate. Across the field studies, all-maize leaves this farm between ${Math.round(stage * factor(1, NEED_BEST))}% and ${Math.round(stage * factor(1, NEED_WORST))}% of its safe share. The crop alone does not close the gap here.`;
+  } else if (over) {
+    t = `With ${pm}% of its paddy switched to maize, it still pumps ${times} times its safe share.`;
+    small = need > 1 ? `On the central estimate, even all-maize would leave it at ${Math.round(allMaize)}%.` : `It reaches its safe share at about ${Math.round(need * 100)}% maize.`;
+  } else {
+    t = `At ${pm}% maize, this farm is within its safe share.`;
+    small = `Central estimate; the field studies give a range (open the data).`;
+  }
+  $("verdict").innerHTML = t + `<small>${small}</small>`;
+  renderPanel(b, stage, v);
+  renderSetup(b, stage);
+}
+
+// ---------- part 1: choose the farm ----------
+// the hook's overdraft ramp (hook_tour/index.html RED_RAMP): clear red at 100%, the presentation red mid-way, dried-blood brown at 390%
+const RED_RAMP = { lo: "#e3242b", mid: "#c8102e", hi: "#4a1410", from: 100, to: 390 };
+function redRamp(v) { const t = Math.max(0, Math.min(1, (v - RED_RAMP.from) / (RED_RAMP.to - RED_RAMP.from))), h = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16));
+  const [p, q, u] = t < 0.5 ? [h(RED_RAMP.lo), h(RED_RAMP.mid), t * 2] : [h(RED_RAMP.mid), h(RED_RAMP.hi), t * 2 - 1];
+  return `rgb(${p.map((c, k) => Math.round(c + (q[k] - c) * u)).join(",")})`; }
+const HOOK_GROUND = "#2b2b2b";   // assumed: a mid-dark grey for the hook's greyed satellite inside the blocks (it varies there)
+const OUTLINE = SHAPES.map(s => s[0]).join(" ");   // all block outlines; drawn under a 3 px stroke it gives the study-area edge
+function renderSetup(b, stage) {
+  const acres = +$("land").value;
+  $("sAcres").textContent = acres; $("sUnit").textContent = acres === 1 ? "acre" : "acres"; $("sLand").value = acres;
+  // the hook's last slide (Krishna, 11 Nov): each block in the hook's red ramp by stage of extraction, drawn as the hook's dot grain
+  // (one dot per 4 screen px, as there; uniform here, at the belt's 81% paddy share). The farm's block is outlined in black.
+  // As the hook's slide 6 reads (Krishna, 11 Nov): its dark ground under the blocks, red dots at the hook's 4 px pitch and 1.9 px
+  // largest radius (area = the belt's 81% paddy share, uniform here), white block lines 1.5 px at 50%, white labels with a dark halo.
+  // All sizes in screen px of the 1920 x 1080 frame, converted to map units (k px per unit).
+  const k = 860 / 655, px = v => v / k, U = px(4), R = px(1.9 * Math.sqrt(0.81));
+  let h = `<defs>${BLOCKS.map((bb, i) => `<pattern id="dp${i}" patternUnits="userSpaceOnUse" width="${U}" height="${U}"><rect width="${U}" height="${U}" fill="${HOOK_GROUND}"/><circle cx="${U / 2}" cy="${U / 2}" r="${R}" fill="${redRamp(stageNow(bb))}"/></pattern>`).join("")}</defs>`;
+  // the farm's block is highlighted: solid in its own ramp colour, a heavy black outline
+  // the study area's edge, 3 px as the hook's outline (black here, on the white page): every block stroked 6 px UNDER the fills,
+  // so the fills hide the inner half and the shared borders, and only the outer 3 px shows
+  h += `<path d="${OUTLINE}" fill="none" style="pointer-events:none;stroke:#000;stroke-width:${px(6)};stroke-linejoin:round"/>`;
+  h += BLOCKS.map((bb, i) => `<path d="${SHAPES[i][0]}" fill="${i === sel ? redRamp(stageNow(bb)) : `url(#dp${i})`}" data-i="${i}" style="stroke:#fff;stroke-opacity:.5;stroke-width:${px(1.5)}"><title>${bb[0]}: ${Math.round(stageNow(bb))}%</title></path>`).join("");
+  const pulse = renderSetup.last !== undefined && renderSetup.last !== sel; renderSetup.last = sel;   // pulse only when the choice changes
+  h += `<path class="${pulse ? "selO" : ""}" d="${SHAPES[sel][0]}" fill="none" style="pointer-events:none;stroke:#000;stroke-width:${px(4)}"/>`;
+  h += BLOCKS.map((bb, i) => `<text x="${SHAPES[i][1]}" y="${SHAPES[i][2] - px(3)}" class="n" style="font-size:${px(13)}px">${bb[0]}</text><text x="${SHAPES[i][1]}" y="${SHAPES[i][2] + px(13)}" class="v" style="font-size:${px(13)}px">${Math.round(stageNow(bb))}%</text>`).join("");
+  $("sMap").innerHTML = h;
+  document.querySelectorAll("#sMap path[data-i]").forEach(el => el.onclick = () => { sel = +el.dataset.i; render(); });
+  const safeM3 = b[3] * HAM_M3 / b[2] * acres * ACRE_HA;
+  $("sRead").innerHTML = `A <b>${acres}-acre farm in ${b[0]}</b> (${b[1]} district). Its block pumps <span class="red">${Math.round(stage)}%</span> of what the ground gives back each year.`
+    + ` The farm's safe share: about <b>${(safeM3 / 1e3).toFixed(1)} million litres</b> a year. Today, with paddy then wheat, it pumps about <b>${(safeM3 * stage / 100 / 1e3).toFixed(1)} million</b>.`;
+}
+let part = 1;
+function setPart(n) {
+  part = n; $("setup").classList.toggle("off", n !== 1); $("levers").classList.toggle("on", n === 3);
+  if (n === 3) { $("lvM").value = Math.round(mix * 100); renderLevers(); }
+  if (n === 2) $("mix").focus({ preventScroll: true }); else document.activeElement?.blur();
+}
+
+// ---------- part 3: the levers (22 Nov). What would the system have to pay to leave this farm no worse off? ----------
+// One year for the farm. Water: today's pumping scaled by the crops' irrigation need, as in part 2.
+// Money: gross income (district yield x price). Paddy and wheat are always bought at the support price;
+// the new crops get it only if the state buys them (lever A), otherwise the support price minus an assumed market gap.
+function farmYear(b, acres, m, w, alt, price) {
+  const C = CROPS, safe = b[3] * HAM_M3 / b[2] * acres * ACRE_HA;            // m³ a year: the farm's even share
+  const nowP = safe * stageNow(b) / 100;                                       // m³ pumped today (paddy + wheat)
+  const planP = nowP * ((1 - m) * C.paddy.mm + m * C.maize.mm + (1 - w) * C.wheat.mm + w * alt.mm) / (C.paddy.mm + C.wheat.mm);
+  const incNow = acres * (C.paddy.q * C.paddy.msp + C.wheat.q * C.wheat.msp);
+  const incPlan = acres * ((1 - m) * C.paddy.q * C.paddy.msp + m * C.maize.q * price(C.maize) + (1 - w) * C.wheat.q * C.wheat.msp + w * alt.q * price(alt));
+  return { safe, nowP, planP, saved: nowP - planP, incNow, incPlan };
+}
+const rupees = n => (n < -0.5 ? "−" : "") + "₹" + Math.round(Math.abs(n)).toLocaleString("en-IN");
+const litres = m3 => (m3 < -0.5 ? "−" : "") + (Math.abs(m3) / 1e3).toFixed(1) + " million L";
+function renderLevers() {
+  const b = BLOCKS[sel], acres = +$("land").value, m = +$("lvM").value / 100, w = +$("lvW").value / 100, alt = CROPS[$("lvAlt").value];
+  const gp = $("lvGP").checked, gap = +$("lvGap").value / 100, pay = +$("lvPay").value, gc = $("lvInc").checked, gd = $("lvPow").checked;
+  const atMSP = c => c.msp, atMarket = c => c.msp * (1 - gap);
+  const r = farmYear(b, acres, m, w, alt, gp ? atMSP : atMarket);
+  const payment = Math.max(0, r.saved) * pay, pct = x => Math.round(x / r.safe * 100);
+  // C: the maize incentive, on the hectares moved from paddy. D: today's free power as cash, minus the power now paid for.
+  const incentive = gc ? m * acres * ACRE_HA * MAIZE_INCENTIVE_HA : 0;
+  const powCash = r.nowP * POWER_RS_PER_M3, powBill = r.planP * POWER_RS_PER_M3, powNet = gd ? powCash - powBill : 0;
+  const total = r.incPlan + payment + incentive + powNet;
+  $("lvKicker").textContent = `Part 3 of 3 · the levers · a ${acres}-acre farm in ${b[0]}`;
+  $("lvMV").textContent = Math.round(m * 100) + "% maize"; $("lvWV").textContent = Math.round(w * 100) + "% " + alt.name; $("lvAltN").textContent = alt.name;
+  $("lvGapV").textContent = gp ? "not used" : Math.round(gap * 100) + "%"; $("lvPayV").textContent = "₹" + pay;
+  const row = (a, x, y, cls = "") => `<div class="row ${cls}"><span>${a}</span><b>${x}</b><b>${y}</b></div>`;
+  $("lvRows").innerHTML = row("", "Today", "With these changes", "head")
+    + row("Share of its safe limit pumped", pct(r.nowP) + "%", pct(r.planP) + "%")
+    + row("Groundwater pumped a year", litres(r.nowP), litres(r.planP))
+    + row("Crop income (gross)", rupees(r.incNow), rupees(r.incPlan))
+    + (gc ? row("Maize incentive (C)", "₹0", rupees(incentive)) : "")
+    + (gd ? row("Free power, paid as cash (D)", "free power", rupees(powCash)) + row("Power bill for the water pumped (D)", "₹0", rupees(-powBill)) : "")
+    + row("Payment for water not pumped (B)", "₹0", rupees(payment))
+    + row("<b>Income compared with today</b>", "", rupees(total - r.incNow))
+    + row("Cost to the state, beyond today's free power", "", rupees(payment + incentive));   // D adds nothing: the same subsidy, paid as money
+  // the condition: the payment per 1,000 litres (= per m³) that would make this plan pay as well as today
+  if (r.saved > 0) {
+    const need = price => Math.max(0, (r.incNow - farmYear(b, acres, m, w, alt, price).incPlan - incentive - powNet) / r.saved);   // what B must still pay, after C and D
+    const nM = need(atMarket), nA = need(atMSP), mine = gp ? nA : nM, within = r.planP <= r.safe;
+    $("lvCond").innerHTML = `${within ? "Within its share." : `Still at ${pct(r.planP)}% of its share.`} To leave it no worse off, someone would have to pay <span style="color:var(--red)">₹${mine.toFixed(1)}</span> for every 1,000 litres not pumped.`
+      + `<small>₹${nM.toFixed(1)} if the new crops sell at market; ₹${nA.toFixed(1)} if the state buys them at the support price.${gc || gd ? ` After ${[gc && "the maize incentive (C)", gd && "free power as cash (D)"].filter(Boolean).join(" and ")}.` : ""}${gd ? " D costs the state nothing extra: it pays the same subsidy, as money." : ""} Gross income, so this overstates it: maize, mustard and gram cost less to grow than paddy.</small>`;
+    $("lvBench").innerHTML = `<h3>What exists today, per 1,000 litres</h3>` + BENCHMARKS.map(x => `<div class="row"><span>${x.label}${x.note ? ` <span style="color:var(--grey)">(${x.note})</span>` : ""}</span><b>₹${x.rs.toFixed(1)}</b></div>`).join("")
+      + `<div class="row me"><span>What this farm would need</span><b>₹${mine.toFixed(1)}</b></div>`;
+  } else {
+    $("lvCond").innerHTML = `Today this farm pumps ${pct(r.nowP)}% of its safe share. Move some paddy or wheat to see what the system would have to pay.`;
+    $("lvBench").innerHTML = "";
+  }
+}
+["lvM", "lvW", "lvAlt", "lvGP", "lvGap", "lvPay", "lvInc", "lvPow"].forEach(id => $(id).addEventListener("input", () => { if (id === "lvM") { mix = shown = +$("lvM").value / 100; $("mix").value = $("lvM").value; } renderLevers(); }));
+$("sLand").addEventListener("input", e => { $("land").value = e.target.value; render(); });
+$("sGo").onclick = () => setPart(2);
+const BY_STAGE = BLOCKS.map((b, i) => i).sort((a, b) => stageNow(BLOCKS[b]) - stageNow(BLOCKS[a]));   // up/down walk the blocks, worst first
+
+// ---------- the farm as an axonometric block of soil: 10 x 10 plants (each 1% of the farm), drawn in the collage's dot screen ----------
+const rice = new Image(), maize = new Image();
+rice.src = "rice.png"; maize.src = "maize.png";                 // the old Prover's cut-outs (Review1_Explore/prototype/assets)
+const ORDER = (() => { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;   // fixed order in which plots switch
+  const a = [...Array(100).keys()]; for (let i = 99; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })();
+// look of the block (first pass; Krishna to tune): plant height in cells, dot spacing in px, contrast and brightness of the cut-outs
+// T opens a tuning panel for all of these (Krishna, 11 Nov): mode "dots" = the collage's dot screen, "plain" = the block drawn
+// directly at screen resolution (no dots, no pixelation). dot = largest dot as a share of its cell, gamma = how fast dots grow
+// with darkness, cut = lightest grey that still gets a dot.
+const AXO_DEF = { mode: "dots", spacing: 2.5, dot: 0.55, gamma: 0.65, cut: 0.03, plant: 1.5, contrast: 1.8, bright: 0.85, pond: 0.86, water: "#7a7a7a" };
+const AXO_SET = { ...AXO_DEF };
+{ const q = new URLSearchParams(location.search); for (const k in AXO_SET) if (q.has(k)) AXO_SET[k] = typeof AXO_DEF[k] === "number" ? +q.get(k) : q.get(k); }
+const axo = { cv: $("axo"), scene: document.createElement("canvas"), lo: document.createElement("canvas"), count: -1 };
+function drawAxo(count) {
+  const cv = axo.cv, dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  // 1. the scene, in plain greys
+  const plain = AXO_SET.mode === "plain", k = plain ? dpr : 1;   // plain: draw the scene at device resolution and show it as it is
+  const sc = axo.scene; sc.width = Math.round(W * k); sc.height = Math.round(H * k);
+  const g = sc.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0);
+  g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  const N = 10, c = Math.min(W * 0.92 / (2 * N * 0.866), H * 0.97 / (N + 2.3 + 2.2));   // cell size: fits plants + top face + soil depth
+  const hx = c * 0.866, hy = c * 0.5, depth = c * 2.2, ox = W / 2, oy = c * 2.3;
+  const P = (i, j) => [ox + (i - j) * hx, oy + (i + j) * hy];
+  const [tx, ty] = P(0, 0), [rx, ry] = P(N, 0), [bx, by] = P(N, N), [lx, ly] = P(0, N);
+  const poly = (pts, fill) => { g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill(); };
+  poly([[lx, ly], [bx, by], [bx, by + depth], [lx, ly + depth]], "#8c8c8c");     // soil, front-left face
+  poly([[bx, by], [rx, ry], [rx, ry + depth], [bx, by + depth]], "#606060");     // soil, front-right face
+  poly([[tx, ty], [rx, ry], [bx, by], [lx, ly]], "#d4d4d4");                     // topsoil
+  const isMaize = new Set(ORDER.slice(0, count));
+  // paddy stands in water: a darker square on each paddy plot; maize plots stay dry topsoil (Krishna, 10 Nov)
+  const inset = (1 - AXO_SET.pond) / 2;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    if (isMaize.has(i * N + j)) continue;
+    poly([P(i + inset, j + inset), P(i + 1 - inset, j + inset), P(i + 1 - inset, j + 1 - inset), P(i + inset, j + 1 - inset)], AXO_SET.water);
+  }
+  const cells = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) cells.push([i, j]);
+  cells.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));                            // back to front
+  // the cut-outs are pale: greyed and darkened so they read in dots. The filter is applied once per setting and cached
+  // (filtering 100 plants on every redraw made the crop slider stutter)
+  const fk = `${AXO_SET.contrast}|${AXO_SET.bright}`;
+  if (axo.fk !== fk) { axo.fk = fk; axo.f = [rice, maize].map(im => { if (!im.complete || !im.naturalWidth) return null;   // complete: the size is known before the pixels arrive
+    const cc = document.createElement("canvas"); cc.width = im.naturalWidth; cc.height = im.naturalHeight; const cg = cc.getContext("2d");
+    cg.filter = `grayscale(1) contrast(${AXO_SET.contrast}) brightness(${AXO_SET.bright})`; cg.drawImage(im, 0, 0); return cc; });
+    if (axo.f.includes(null)) axo.fk = null; }
+  for (const [i, j] of cells) {
+    const im = axo.f[isMaize.has(i * N + j) ? 1 : 0]; if (!im) continue;
+    const [x, y] = P(i + 0.5, j + 0.5), h = c * AXO_SET.plant, w = h * im.width / im.height;
+    g.drawImage(im, x - w / 2, y - h * 0.96, w, h);
+  }
+  if (plain) { const x = cv.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(sc, 0, 0, cv.width, cv.height); return; }
+  // 2. the same dot screen as the collage: one dot per 3.5 px cell, size from the cell's darkness
+  const sp = AXO_SET.spacing, cols = Math.round(W / sp), rows = Math.round(H / sp), lo = axo.lo;
+  lo.width = cols; lo.height = rows;
+  const lg = lo.getContext("2d", { willReadFrequently: true });
+  lg.imageSmoothingEnabled = true; lg.imageSmoothingQuality = "high"; lg.drawImage(sc, 0, 0, cols, rows);
+  const d = lg.getImageData(0, 0, cols, rows).data, x = cv.getContext("2d");
+  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.fillStyle = "#000";
+  const gx = W / cols, gy = H / rows, rmax = AXO_SET.dot * gx;
+  // dots are black, except where the scene has colour (only the paddy water can: its colour is set in the T panel). Those cells
+  // are dotted in the water colour itself, sized by its darkness (but never smaller than half size, so a pale colour still shows).
+  if (gx * dpr <= 2.5) {   // dots at or below ~2 device px (e.g. spacing 1): draw each cell as its dot's ink coverage, straight into
+    // pixels. Same tone as the round dots at this size, ~20x faster, so the crop slider stays smooth.
+    const wc = [1, 3, 5].map(i => parseInt(AXO_SET.water.slice(i, i + 2), 16)), out = lg.createImageData(cols, rows), q = out.data;
+    for (let o = 0; o < d.length; o += 4) {
+      const R0 = d[o], G0 = d[o + 1], B0 = d[o + 2], coloured = Math.max(R0, G0, B0) - Math.min(R0, G0, B0) > 14;
+      const dk = 1 - (0.299 * R0 + 0.587 * G0 + 0.114 * B0) / 255;
+      let r = 0; if (coloured) r = rmax * Math.max(0.5, Math.pow(Math.max(dk, 0), AXO_SET.gamma)); else if (dk > 0 && dk >= AXO_SET.cut) r = rmax * Math.pow(dk, AXO_SET.gamma);
+      const c = Math.min(1, Math.PI * r * r / (gx * gy)), ink = coloured ? wc : [0, 0, 0];
+      q[o] = 255 + (ink[0] - 255) * c; q[o + 1] = 255 + (ink[1] - 255) * c; q[o + 2] = 255 + (ink[2] - 255) * c; q[o + 3] = 255;
+    }
+    lg.putImageData(out, 0, 0); x.imageSmoothingEnabled = false; x.drawImage(lo, 0, 0, W, H); x.imageSmoothingEnabled = true; return;
+  }
+  const ink = new Path2D(), wet = new Path2D();
+  for (let jj = 0; jj < rows; jj++) for (let ii = 0; ii < cols; ii++) {
+    const o = (jj * cols + ii) * 4, R0 = d[o], G0 = d[o + 1], B0 = d[o + 2];
+    const coloured = Math.max(R0, G0, B0) - Math.min(R0, G0, B0) > 14;
+    const dk = 1 - (0.299 * R0 + 0.587 * G0 + 0.114 * B0) / 255; if ((dk <= 0 || dk < AXO_SET.cut) && !coloured) continue;   // white cells never get a dot
+    const r = rmax * (coloured ? Math.max(0.5, Math.pow(dk, AXO_SET.gamma)) : Math.pow(dk, AXO_SET.gamma)), px = (ii + 0.5) * gx, py = (jj + 0.5) * gy;
+    const p = coloured ? wet : ink; p.moveTo(px + r, py); p.arc(px, py, r, 0, 6.2832);
+  }
+  x.fill(ink); x.fillStyle = AXO_SET.water; x.fill(wet);
+}
+rice.onload = maize.onload = () => { axo.fk = null; axo.count = -1; render(); };   // rebuild the greyed cut-outs once the image is in
+addEventListener("resize", () => { axo.count = -1; render(); });
+
+// ---------- the data panel ----------
+function shade(st) { const k = Math.min(1, Math.max(0, (st - 100) / 300)); const g = Math.round(225 - k * 180); return `rgb(${g},${g},${g})`; }
+function renderPanel(b, stage, v) {
+  // greys by how far each block is over its limit; the chosen block in black (red stays for overdraft only)
+  let h = BLOCKS.map((bb, i) => `<path d="${SHAPES[i][0]}" fill="${i === sel ? "#000" : shade(stageNow(bb))}" data-i="${i}"><title>${bb[0]}: ${Math.round(stageNow(bb))}%</title></path>`).join("");
+  h += BLOCKS.map((bb, i) => `<text x="${SHAPES[i][1]}" y="${SHAPES[i][2]}" fill="${i === sel || stageNow(bb) > 250 ? "#fff" : "#000"}">${bb[0]}</text>`).join("");
+  $("map").innerHTML = h;
+  document.querySelectorAll("#map path[data-i]").forEach(el => el.onclick = () => { sel = +el.dataset.i; render(); });
+  $("blockLine").innerHTML = `<span class="lbl">${b[0]}</span> (${b[1]}): pumping ${Math.round(stage)}% of its safe limit in 2025–26.`;
+  // the farm in litres
+  const acres = +$("land").value, ha = acres * ACRE_HA;
+  $("landV").textContent = acres + (acres === 1 ? " acre" : " acres");
+  const safeM3 = b[3] * HAM_M3 / b[2] * ha, nowM3 = safeM3 * v / 100;
+  $("fSafe").textContent = fmtML(safeM3);
+  $("fNow").textContent = fmtML(nowM3);
+  $("fCut").textContent = nowM3 > safeM3 ? fmtML(nowM3 - safeM3) + " (" + Math.round((1 - safeM3 / nowM3) * 100) + "%)" : "none";
+  // trend since 2019
+  const W = 640, H = 150, pl = 34, pr = 10, pt = 10, pb = 22, max = 400;
+  const x = i => pl + i * (W - pl - pr) / (YEARS.length - 1), y = val => pt + (1 - Math.min(val, max) / max) * (H - pt - pb);
+  let s = "";
+  [100, 200, 300, 400].forEach(g => { s += `<line x1="${pl}" y1="${y(g)}" x2="${W - pr}" y2="${y(g)}" stroke="${g === 100 ? "#000" : "#e3e3e3"}" stroke-width="1" ${g === 100 ? 'stroke-dasharray="5 4"' : ""}/><text x="${pl - 6}" y="${y(g) + 3}" font-size="10" fill="#6b6b6b" text-anchor="end">${g}%</text>`; });
+  s += `<polyline fill="none" stroke="var(--red)" stroke-width="2.5" points="${b[5].map((val, i) => x(i) + "," + y(val)).join(" ")}"/>`;
+  b[5].forEach((val, i) => { s += `<circle cx="${x(i)}" cy="${y(val)}" r="3.5" fill="var(--red)"/><text x="${x(i)}" y="${H - 6}" font-size="10" fill="#6b6b6b" text-anchor="${i === 0 ? "start" : i === YEARS.length - 1 ? "end" : "middle"}">${YEARS[i]}</text>`; });
+  $("trend").innerHTML = s;
+  // range across the field studies
+  const lo = Math.round(stage * factor(1, NEED_BEST)), mid = Math.round(stage * factor(1)), hi = Math.round(stage * factor(1, NEED_WORST));
+  $("rangeLine").innerHTML = `A farm in ${b[0]} would pump about <span class="lbl">${mid}%</span> of its safe share on the central estimate, and between ${lo}% and ${hi}% across the field studies. The studies measured paddy and maize in Ludhiana, Karnal and Ladhowal, not in this belt.`;
+}
+
+// ---------- motion and input ----------
+function tick() {                                  // ease the bar towards the slider, so key presses glide
+  if (Math.abs(mix - shown) > 0.0005) { shown += (mix - shown) * 0.18; if (Math.abs(mix - shown) < 0.0005) shown = mix; render(); }
+  requestAnimationFrame(tick);
+}
+$("mix").addEventListener("input", e => { mix = +e.target.value / 100; });
+$("land").addEventListener("input", () => render());
+const panel = $("panel");
+const togglePanel = on => panel.classList.toggle("on", on === undefined ? !panel.classList.contains("on") : on);
+$("open").onclick = () => togglePanel(); $("close").onclick = () => togglePanel(false);
+// ---------- T: tuning panel for the soil block (Krishna, 11 Nov). Saved in this browser (localStorage "proverTune");
+// "Copy settings" puts them on the clipboard to send to Claude, who bakes them into prover_tune.json (loaded first, if present).
+const TUNE_ROWS = [["mode", "Drawing", ["dots", "plain"]], ["spacing", "Dot spacing (px)", 1, 8, 0.1], ["dot", "Dot size (share of cell)", 0.2, 1, 0.01],
+  ["gamma", "Dot growth (gamma)", 0.2, 2, 0.01], ["cut", "Lightest grey with a dot", 0, 0.3, 0.005], ["plant", "Plant height (cells)", 0.5, 3, 0.05],
+  ["contrast", "Plant contrast", 0.5, 3, 0.05], ["bright", "Plant brightness", 0.3, 1.5, 0.01], ["pond", "Paddy water square (share of plot)", 0.3, 1, 0.01],
+  ["water", "Paddy water grey", "colour"]];
+const tune = document.createElement("div"); tune.id = "tune";
+tune.style.cssText = "position:fixed;right:12px;top:12px;z-index:9;background:#fff;border:1.5px solid #000;padding:12px 14px;font:12px Inter,Helvetica,Arial,sans-serif;width:290px;display:none";
+const saveTune = () => { try { localStorage.setItem("proverTune", JSON.stringify(AXO_SET)); } catch (e) {} };
+function buildTune() {
+  tune.innerHTML = `<div style="font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px">Soil block · T to close</div>` +
+    TUNE_ROWS.map(([k, lab, a, b, st]) => {
+      const v = AXO_SET[k], ctl = Array.isArray(a) ? `<select data-k="${k}">${a.map(o => `<option${o === v ? " selected" : ""}>${o}</option>`).join("")}</select>`
+        : a === "colour" ? `<input data-k="${k}" type="color" value="${v}">`
+        : `<input data-k="${k}" type="range" min="${a}" max="${b}" step="${st}" value="${v}" style="width:100%">`;
+      return `<label style="display:block;margin:6px 0">${lab} <b data-v="${k}" style="float:right;font-variant-numeric:tabular-nums">${v}</b>${ctl}</label>`; }).join("") +
+    `<div style="display:flex;gap:6px;margin-top:10px"><button id="tCopy">Copy settings</button><button id="tReset">Reset to design</button></div>`;
+  tune.querySelectorAll("[data-k]").forEach(el => el.oninput = () => {
+    const k = el.dataset.k; AXO_SET[k] = typeof AXO_DEF[k] === "number" ? +el.value : el.value;
+    tune.querySelector(`[data-v="${k}"]`).textContent = AXO_SET[k]; saveTune(); axo.count = -1; render(); });
+  tune.querySelector("#tCopy").onclick = e => { navigator.clipboard.writeText(JSON.stringify(AXO_SET, null, 1)); e.target.textContent = "Copied"; };
+  tune.querySelector("#tReset").onclick = () => { Object.assign(AXO_SET, AXO_BASE); saveTune(); buildTune(); axo.count = -1; render(); };
+}
+let AXO_BASE = { ...AXO_SET };                                   // the design: the page's values, or prover_tune.json once baked
+document.body.append(tune);
+fetch("prover_tune.json").then(r => r.ok ? r.json() : null).catch(() => null).then(baked => {
+  if (baked) { Object.assign(AXO_SET, baked); AXO_BASE = { ...AXO_SET }; }
+  try { const own = JSON.parse(localStorage.getItem("proverTune") || "null"); if (own) Object.assign(AXO_SET, own); } catch (e) {}
+  axo.count = -1; render();
+});
+addEventListener("keydown", e => {
+  if ((e.key === "t" || e.key === "T") && !e.target.closest?.("#tune")) { const on = tune.style.display === "none"; if (on) buildTune(); tune.style.display = on ? "block" : "none"; return; }
+  if (e.target.closest?.("#tune")) return;                       // the panel's own controls keep their keys
+  if (e.target === $("land")) return;
+  if (part === 1) {                                     // part 1: up/down choose the block, -> or Enter starts the simulator, <- back to the collage
+    if (e.target === $("sLand") && ["ArrowLeft", "ArrowRight"].includes(e.key)) return;   // the size slider takes left/right while focused
+    if (["ArrowUp", "ArrowDown"].includes(e.key)) { e.preventDefault(); const k = BY_STAGE.indexOf(sel); sel = BY_STAGE[(k + (e.key === "ArrowDown" ? 1 : -1) + BLOCKS.length) % BLOCKS.length]; render(); return; }
+    if (["ArrowRight", "Enter", " ", "PageDown"].includes(e.key)) { e.preventDefault(); setPart(2); return; }
+    if (["ArrowLeft", "PageUp"].includes(e.key) && !e.repeat) { e.preventDefault(); document.body.classList.remove("in"); setTimeout(() => location.href = "../collage/index.html#end", 450); }
+    return;
+  }
+  if (part === 3) {                                     // part 3: <- back to the simulator; the levers are set with the mouse
+    if (e.target.closest?.("#levers input, #levers select")) return;
+    if (["ArrowLeft", "PageUp"].includes(e.key) && !e.repeat) { e.preventDefault(); setPart(2); }
+    return;
+  }
+  if (e.key === "d" || e.key === "D") { togglePanel(); return; }
+  if (e.key === "Escape") { togglePanel(false); return; }
+  if (e.target === $("mix") && !["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+  const fwd = ["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key), back = ["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key);
+  if (!fwd && !back) return;
+  e.preventDefault();
+  if (back && mix <= 0 && shown < 0.01 && !e.repeat) { setPart(1); return; }   // back past 100% paddy: part 1, choose the farm
+  if (fwd && mix >= 1 && shown > 0.99 && !e.repeat) { setPart(3); return; }    // on past 100% maize: part 3, the levers
+  mix = Math.max(0, Math.min(1, Math.round((mix + (fwd ? 0.1 : -0.1)) * 10) / 10));
+  $("mix").value = Math.round(mix * 100);
+});
+{ const q = new URLSearchParams(location.search);              // ?m=60 sets the crop mix, ?panel opens the data (for stills)
+  if (q.has("m")) { mix = shown = Math.max(0, Math.min(100, +q.get("m"))) / 100; $("mix").value = Math.round(mix * 100); }
+  if (q.has("panel")) { panel.style.transition = "none"; togglePanel(true); }
+  if (q.has("m") || q.get("part") === "2") { $("setup").style.transition = "none"; setPart(2); }   // ?part=2 opens the simulator directly
+  if (q.get("part") === "3") { $("setup").style.transition = "none"; if (!q.has("m")) { mix = shown = 1; $("mix").value = 100; } setPart(3); } }   // ?part=3: the levers
+render(); requestAnimationFrame(tick);
+requestAnimationFrame(() => document.body.classList.add("in"));
+window.PROVER = { part: setPart, set: m => { mix = shown = m; $("mix").value = Math.round(m * 100); render(); }, sel: i => { sel = i; render(); }, panel: togglePanel };
+// a click outside the controls = -> and a right click = <-, so every act moves on by mouse as well as by key (Krishna, 11 Nov)
+{ const on = (e, sel) => e.composedPath().some(el => el.matches && el.matches(sel));   // the path as clicked (a map redraw can remove the target)
+  addEventListener("click", e => { if (e.button === 0 && !on(e, "button, input, a, select, label, #tune, #panel, #sMap, #map, #crop")) dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown" })); });
+  addEventListener("contextmenu", e => { if (on(e, "input, #tune")) return; e.preventDefault(); dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp" })); }); }
+</script>
+</body>
+</html>

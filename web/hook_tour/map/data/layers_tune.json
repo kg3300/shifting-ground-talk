@@ -1,0 +1,202 @@
+{
+ "all": 1,
+ "intro": 1,
+ "introW": 690,
+ "introCase": "none",
+ "introKickC": "#f04640",
+ "introTitleC": "#ffffff",
+ "introBodyC": "#ffffff",
+ "cap": 1,
+ "capW": 550,
+ "capA": 0.76,
+ "capSrc": true,
+ "capCase": "upper",
+ "capKickC": "#f04640",
+ "capTitleC": "#ffffff",
+ "capBodyC": "#ffffff",
+ "capSrcC": "#9a9a9a",
+ "nav": 1.05,
+ "navCase": "upper",
+ "key": 1,
+ "keyA": 0.84,
+ "loc": 1,
+ "call": 1.1,
+ "callOn": true,
+ "callW": 285,
+ "callBgA": 0.84,
+ "callTxtC": "#ffffff",
+ "callCase": "none",
+ "blkS": 11,
+ "blkC": "#ffffff",
+ "blkA": 1,
+ "blkCase": "upper",
+ "pctS": 10,
+ "pctC": "#d1473d",
+ "pctA": 1,
+ "pctCase": "upper",
+ "townS": 10,
+ "townC": "#ffffff",
+ "townA": 0.7,
+ "townCase": "none",
+ "tBigS": 30,
+ "tBigC": "#ffffff",
+ "tBigA": 1,
+ "tBigLS": 0.32,
+ "tBigCase": "upper",
+ "tSmallS": 13,
+ "tSmallC": "#ffffff",
+ "tSmallA": 0.62,
+ "tSmallLS": 0.22,
+ "tSmallCase": "none",
+ "tRivS": 14,
+ "tRivC": "#96c8e4",
+ "tRivCase": "none",
+ "tCallS": 14,
+ "tCallC": "#ffffff",
+ "tCallCase": "upper",
+ "satDim": 0.5,
+ "satA": 1,
+ "riceR": 0.35,
+ "pitch": 3,
+ "riceCol": "#b79a62",
+ "riceA": 1,
+ "ghost": 0.28,
+ "ctxCol": "#beb4a0",
+ "ctxA": 0.4,
+ "unitCol": "#e8242c",
+ "unitK": 0.75,
+ "unitA": 1,
+ "ringCol": "#f03434",
+ "ringK": 1,
+ "ringW": 2,
+ "fireCol": "#ea8030",
+ "pjRiceA": 1,
+ "lwBelt": 1.5,
+ "lcBelt": "#ffffff",
+ "lwBlock": 1,
+ "laBlock": 0.5,
+ "lcBlock": "#ffffff",
+ "lwCanal": 0.9,
+ "lwRiver": 2,
+ "lwDrain": 0.7,
+ "lwStream": 0.5,
+ "laWater": 1,
+ "lcWater": "#5692b6",
+ "leadW": 0.3,
+ "leadA": 0.5,
+ "callLineC": "#ffffff",
+ "callLineW": 1.2,
+ "pjw_punjab_line": 2.5,
+ "pja_punjab_line": 1,
+ "pjc_punjab_line": "#ffffff",
+ "pjw_india_line": 2.5,
+ "pja_india_line": 1,
+ "pjc_india_line": "#ffffff",
+ "pjw_states": 0.75,
+ "pja_states": 0.35,
+ "pjc_states": "#ffffff",
+ "pjw_districts": 0.5,
+ "pja_districts": 0.75,
+ "pjc_districts": "#ffffff",
+ "pjw_rivers": 2.5,
+ "pja_rivers": 1,
+ "pjc_rivers": "#6facce",
+ "pjw_canals": 0.5,
+ "pja_canals": 1,
+ "pjc_canals": "#6090a9",
+ "pjw_area": 2,
+ "pja_area": 1,
+ "pjc_area": "#ffffff",
+ "pjAreaCol": "#ffffff",
+ "pjHatchA": 0.45,
+ "pjHatchSp": 6,
+ "pjDimP": 0.2,
+ "pjDimI": 0.5,
+ "tCallLineC": "#ffffff",
+ "tCallLineW": 1.2,
+ "txt": {
+  "intro:1": "Rice, the water under it and the fire after it",
+  "intro:6": "<br>",
+  "intro:5": "Skip to explore",
+  "intro:2": "Eleven blocks in Punjab, India grow rice through the summer monsoon on water pumped from under the fields. This map builds up one layer at a time: the rice, the water it takes beyond what the ground gives back, how far that water has fallen, and the burning that ends each season."
+ },
+ "pos": {
+  "introBox": {
+   "a": "bl",
+   "x": 62.977598831366706,
+   "y": 100.51480860801348
+  },
+  "call:rice": {
+   "u": 1,
+   "x": 376.53821256645483,
+   "y": 88.87597554946836
+  },
+  "call:unit": {
+   "u": 1,
+   "x": 454.58544719268673,
+   "y": 110.89793351675961
+  },
+  "call:well": {
+   "u": 1,
+   "x": -410.1,
+   "y": 297.7991710362098
+  },
+  "call:fire": {
+   "u": 1,
+   "x": 129.06245947873444,
+   "y": 110.42005103653398
+  },
+  "cap": {
+   "a": "bl",
+   "x": 17.5,
+   "y": 21.718730926513672
+  }
+ },
+ "lab": {
+  "name:PUNJAB": {
+   "dx": 63.79100730262597,
+   "dy": 73.31208840441683
+  },
+  "pjcall": {
+   "dx": -12.377459912183344,
+   "dy": 363.7039724119329
+  },
+  "name:HIMACHAL PRADESH": {
+   "dx": -68.55182025279761,
+   "dy": 108.53992050148929
+  },
+  "river:Beas": {
+   "dx": -1.9042525402616657,
+   "dy": 44.748845099044274
+  },
+  "river:Sutlej": {
+   "dx": 206.60686063045378,
+   "dy": -29.51527877574464
+  },
+  "river:Ravi": {
+   "dx": 190.4208956377471,
+   "dy": -21.8984048143361
+  },
+  "name:JAMMU AND KASHMIR": {
+   "dx": 28.563243305372545,
+   "dy": 61.88679448725875
+  },
+  "name:HARYANA": {
+   "dx": -61.886754762364305,
+   "dy": 41.89264788816924
+  },
+  "val:Sunam": {
+   "dx": 0,
+   "dy": -1.3203804082829316
+  },
+  "blk:Sher Pur": {
+   "dx": 0,
+   "dy": -7.394120212719777
+  },
+  "val:Sher Pur": {
+   "dx": 0.5281622369778107,
+   "dy": -9.242662857980521
+  }
+ },
+ "_screen": "1536 x 864"
+}

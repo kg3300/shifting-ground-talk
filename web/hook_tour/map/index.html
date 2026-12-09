@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The belt, layer by layer</title>
+<!-- The steps map for the exhibition: Krishna's design and tuning, Claude's code. Data: build_layers_data.py and the other build_*.py.
+     Notes, sources and how to tune: README.md. Earlier versions (30 Nov, 1 Dec): ../../archive/layers_2026-12-02_before_cleanup/. -->
+<link rel="stylesheet" href="../../fonts/inter.css">   <!-- HOOK COPY: one level deeper than web/layers -->
+<style>
+:root {
+  --ink: rgb(52,27,20); --ink2: rgba(52,27,20,.62); --ink3: rgba(52,27,20,.38); --paper: rgb(244,240,231);
+  --red: rgb(172,42,34); --navy: rgb(28,42,70);
+  --panel: 420px; --secH: 240px; --grey: rgba(0,0,0,.82);   /* the hook's panel (Krishna, 1 Dec) */
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--ink);
+  font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; font-feature-settings: "tnum" 1, "ss01" 1; }
+#paper { position: fixed; inset: 0; pointer-events: none; opacity: .55; mix-blend-mode: multiply; }
+#stage { position: absolute; inset: 0; }   /* the map is always full screen; the section panel slides over it (1 Dec) */
+#mapwrap { position: absolute; inset: 0; overflow: hidden; cursor: grab; background: var(--paper); }
+#mapwrap.drag { cursor: grabbing; }
+#base, #map, #lines, #labels, #under { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#lines, #labels, #under { pointer-events: none; overflow: visible; }
+#secwrap { position: absolute; inset: 0; overflow: hidden; }
+#sec { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* line work: the 11 blocks' outline strongest, then the blocks (SVG); water and borders are drawn on the base canvas */
+#lines path, #under path { vector-effect: non-scaling-stroke; fill: none; }
+#belt { stroke: var(--ink); stroke-width: calc(var(--lw-belt, 2.2) * 1px); }
+#blocks path { stroke: var(--ink); stroke-width: calc(var(--lw-block, .8) * 1px); opacity: var(--la-block, .55); }
+/* the paper base (?base=paper, the Figma exports) keeps the water as SVG, so it stays vector */
+#waterway_canal path { stroke: var(--navy); stroke-width: calc(var(--lw-canal, 1.1) * 1px); opacity: calc(.55 * var(--la-water, 1)); }
+#waterway_river path { stroke: var(--navy); stroke-width: calc(var(--lw-river, 2) * 1px); opacity: calc(.6 * var(--la-water, 1)); }
+#waterway_drain path { stroke: var(--navy); stroke-width: calc(var(--lw-drain, .7) * 1px); stroke-dasharray: 3 2; opacity: calc(.4 * var(--la-water, 1)); }
+#waterway_stream path { stroke: var(--navy); stroke-width: calc(var(--lw-stream, .5) * 1px); opacity: calc(.3 * var(--la-water, 1)); }
+#labels text { font-size: 11px; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+#labels text.blk { font-size: var(--t-blk-s, 10.5px); letter-spacing: .14em; font-weight: 600; fill: var(--t-blk-c, #fff); fill-opacity: var(--t-blk-a, .82); text-transform: var(--t-blk-case, uppercase); font-style: var(--t-blk-i, normal); }
+#labels text.pct { font-size: var(--t-pct-s, 12px); font-weight: 700; fill: var(--t-pct-c, #ff6054); fill-opacity: var(--t-pct-a, 1); text-transform: var(--t-pct-case, none); font-style: var(--t-pct-i, normal); }
+#labels text.town { font-size: var(--t-town-s, 10px); font-style: var(--t-town-i, italic); fill: var(--t-town-c, #fff); fill-opacity: var(--t-town-a, .7); text-transform: var(--t-town-case, none); }
+
+/* satellite base, dark as in the hook: lines and labels turn light */
+body.sat-dark #mapwrap { background: #000; }
+body.sat-dark #paper { display: none; }
+body.sat-dark #belt { stroke: var(--lc-belt, #fff); }
+body.sat-dark #blocks path { stroke: var(--lc-block, #fff); opacity: var(--la-block, .5); }
+body.sat-dark #labels text { stroke: rgba(0,0,0,.75); }
+
+/* the section panel, on the right (or at the bottom: S key) */
+#panel { position: absolute; top: 0; right: 0; bottom: 0; width: var(--panel); border-left: 1px solid rgba(255,255,255,.2); background: var(--grey); z-index: 3;
+  transition: transform .9s cubic-bezier(.45,0,.55,1); }
+body.panel-off #panel { transform: translateX(101%); }
+body.sec-bottom #panel { top: auto; left: 0; right: 0; width: auto; height: var(--secH); border-left: none; border-top: 1px solid rgba(255,255,255,.2); }
+body.sec-bottom.panel-off #panel { transform: translateY(101%); }
+
+/* zoom stack, with the menu (layers) as its last button, icon only (Krishna, 2 Dec: under home, +35%) */
+#zoom { position: absolute; right: 14px; top: 14px; display: flex; flex-direction: column; gap: 5px; z-index: 4; transition: right .9s cubic-bezier(.45,0,.55,1); }
+body:not(.panel-off):not(.sec-bottom) #zoom { right: calc(var(--panel) + 14px); }
+#zoom button { width: 35px; height: 35px; padding: 0; display: grid; place-items: center; border: .8px solid var(--ink); background: var(--paper); color: var(--ink); font: 600 14px Inter, sans-serif; cursor: pointer; }
+#zoom button > svg { transform: scale(1.35); }
+#menu:hover { background: var(--ink); color: var(--paper); }
+#menu[aria-expanded="true"] { background: #000; border-color: #000; color: #fff; }   /* open: black, like the drawer beside it (Krishna, 2 Dec) */
+#menu .bars { display: grid; gap: 4px; } #menu .bars i { display: block; width: 19px; height: 2.2px; background: currentColor; }
+
+/* the menu's drawer: year and layers, dark like the caption (Krishna, 2 Dec: same UI as the rest of the map). Tune (T) and section side (S) are keys only. */
+#drawer { position: fixed; z-index: 6; width: 380px; overflow-y: auto; background: var(--drawerBg, rgba(0,0,0,.84)); color: #fff; padding: 14px 18px 16px; }
+#drawer[hidden] { display: none; }
+#drawer h3 { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: rgb(240,70,64); margin: 18px 0 8px; font-weight: 700; }
+#drawer h3:first-child { margin-top: 0; }
+#yearbox { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; }
+#yearbig { font-size: 30px; font-weight: 800; font-style: italic; line-height: 1; }
+#yearsl { width: 100%; accent-color: #fff; }
+#yticks { grid-column: 2; display: flex; justify-content: space-between; font-size: 9.5px; color: rgba(255,255,255,.45); margin-top: -4px; }
+#yticks i { font-style: normal; } #yticks i.a { color: #fff; font-weight: 700; }
+#yearnote { grid-column: 1 / 3; font-size: 11.5px; color: rgba(255,255,255,.72); line-height: 1.45; }
+#yearnote b { color: #fff; }
+button.play { font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; border: 1px solid #fff; background: none; color: #fff; padding: 8px 14px; cursor: pointer; }
+button.play:hover { background: #fff; color: #000; }
+.lrow { border-top: 1px solid rgba(255,255,255,.18); padding: 9px 0; }
+.lhead { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; cursor: pointer; user-select: none; }
+.lhead b { font-size: 13.5px; }
+.sw { width: 30px; height: 16px; border-radius: 9px; border: 1px solid rgba(255,255,255,.6); position: relative; transition: background .2s; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.6); transition: left .2s; }
+.on .sw { background: #fff; border-color: #fff; } .on .sw::after { left: 16px; background: #000; }
+.lread { font-size: 12px; line-height: 1.45; color: rgba(255,255,255,.78); margin: 6px 0 0 32px; }
+.lread em { font-style: normal; font-weight: 700; color: #fff; letter-spacing: .04em; }
+.lsrc { font-size: 10.5px; color: rgba(255,255,255,.45); margin: 4px 0 0 32px; line-height: 1.4; }
+
+/* hover box: all layers under the cursor, each with its source */
+#tip { position: fixed; pointer-events: none; background: rgba(244,240,231,.97); border: 1px solid var(--ink); padding: 8px 10px 7px;
+  font-size: 11.5px; line-height: 1.4; max-width: 320px; display: none; z-index: 9; }
+#tip b { font-size: 12.5px; } #tip .row { display: grid; grid-template-columns: 12px 1fr; gap: 6px; margin-top: 3px; }
+#tip .k { width: 9px; height: 9px; border-radius: 50%; margin-top: 3px; }
+#tip .src { color: var(--ink3); font-size: 10px; margin-top: 5px; border-top: 1px solid rgba(52,27,20,.15); padding-top: 4px; }
+#tip i { color: var(--ink2); }
+#credit { position: absolute; right: 14px; bottom: 8px; max-width: calc(var(--panel) - 28px); font-size: 8.5px; line-height: 1.35; color: rgba(255,255,255,.55); text-align: right; pointer-events: none; }
+
+/* the steps: dark translucent panels with white type, as the hook and the section panel */
+.kicker { color: var(--red); font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+#stepnav { position: absolute; left: 16px; top: 16px; z-index: 6; display: flex; gap: 2px; align-items: stretch; }
+#stepnav[hidden] { display: none; }
+#stepnav .grp { background: rgba(0,0,0,.82); padding: 8px 10px 9px; }
+#stepnav .gk { color: rgba(255,255,255,.6); font: 700 10px Inter, sans-serif; letter-spacing: .16em; text-transform: uppercase; margin-bottom: 6px; }
+#stepnav .gi { display: flex; gap: 4px; }
+#stepnav button { font: 600 14px Inter, sans-serif; color: rgba(255,255,255,.75); background: none; border: 1px solid rgba(255,255,255,.3); padding: 7px 12px; cursor: pointer; }
+#stepnav button:hover { color: #fff; border-color: #fff; }
+#stepnav button.on { background: #fff; color: #000; border-color: #fff; }
+#stepnav .hint { align-self: flex-end; color: rgba(255,255,255,.5); font-size: 11px; padding: 0 0 4px 10px; }
+#cap { position: absolute; left: 16px; bottom: 16px; z-index: 6; width: 440px; background: rgba(0,0,0,.84); color: #fff; padding: 16px 18px 14px; }
+#cap[hidden] { display: none; }
+#cap .kicker { color: rgb(240,70,64); }
+#cap h2 { font-size: 26px; line-height: 1.1; font-weight: 800; font-style: italic; margin: 6px 0 8px; }
+#cap p { font-size: 15px; line-height: 1.45; margin: 0; color: rgba(255,255,255,.92); }
+#cap p b { color: #fff; }
+#cap .src { font-size: 10.5px; line-height: 1.4; color: rgba(255,255,255,.5); margin-top: 10px; border-top: 1px solid rgba(255,255,255,.18); padding-top: 7px; }
+#cap.nosrc .src { display: none; }
+#cap .nav, #key .nav { display: flex; gap: 8px; margin-top: 12px; }
+#cap .nav button, #key .nav button { font: 700 13px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 10px 16px; cursor: pointer; border: 1px solid #fff; background: none; color: #fff; }
+#cap .nav .next { background: #fff; color: #000; margin-left: auto; }
+#cap .nav button[disabled] { opacity: .25; cursor: default; }
+body.sec-bottom:not(.panel-off) #key, body.sec-bottom:not(.panel-off) #cap { bottom: calc(var(--secH) + 12px); }
+/* the key: how to read the map, on every step, standing on the caption (Krishna, 2 Dec: bigger; what each mark shows, nothing else) */
+#key { position: fixed; left: 17px; bottom: 17px; z-index: 5; width: 300px; background: rgba(0,0,0,.84); color: #fff; padding: 10px 12px 8px; font-size: 12.5px; line-height: 1.32; }
+#key[hidden] { display: none; }
+#key .kh { font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 11px; margin-bottom: 5px; }
+#key .kr { display: grid; grid-template-columns: 78px 1fr; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px solid rgba(255,255,255,.15); transition: opacity .4s; }
+#key .kr.old { opacity: .5; }
+#key i { color: rgba(255,255,255,.6); font-style: normal; }
+/* Explore (Krishna, 2 Dec): the key folds to its header bar with a +; hover (or a tap) opens the rows upward, moving off closes it */
+#key.tab .ktab { cursor: pointer; }
+#key.tab .krows { max-height: 0; overflow: hidden; transition: max-height .25s ease; }
+#key.tab .ktab:hover .krows, #key.tab.open .krows { max-height: 640px; }
+#key.tab .kh { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 2px 0; }
+#key.tab .kh::after { content: "+"; font-size: 17px; font-weight: 500; line-height: 1; letter-spacing: 0; }
+#key.tab .ktab:hover .kh::after, #key.tab.open .kh::after { content: "\2212"; }
+#key.tab .ktab:hover .krows + .kh, #key.tab.open .krows + .kh { border-top: 1px solid rgba(255,255,255,.15); padding-top: 7px; margin-top: 2px; }
+/* callouts: a box at its mark's height, the line level (Krishna, 2 Dec); the white edge faces the mark */
+#call { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+#call[hidden] { display: none; }
+#call .cl { position: absolute; left: 0; top: 0; overflow: visible; }
+#call .cl circle { fill: none; stroke: #fff; stroke-width: 1.6; }
+#call .cb { position: absolute; width: calc(var(--callW, 230px) * var(--callK, 1)); background: var(--callBg, rgba(0,0,0,.88)); color: var(--callC, #fff); text-transform: var(--callCase, none); font-style: var(--callI, normal); font-size: calc(13.5px * var(--callK, 1)); line-height: 1.38; padding: 9px 11px; border-left: 3px solid #fff; }
+#call .cb.left { border-left: none; border-right: 3px solid #fff; }
+body.nocall #call { display: none !important; }
+
+/* the title page: what this is, before anything else (Losing Ground's first screen) */
+#intro { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; padding: 0 0 70px 70px; background: linear-gradient(90deg, rgba(0,0,0,.78), rgba(0,0,0,.15) 60%, rgba(0,0,0,0)); transition: background .7s; }
+#intro[hidden] { display: none; }
+#intro .box { max-width: 620px; color: #fff; transition: opacity .6s; }
+#intro.flying { background: transparent; cursor: wait; } #intro.flying .box { opacity: 0; pointer-events: none; }
+#intro .flynote { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); color: rgba(255,255,255,.85); font: 600 13px Inter, sans-serif;
+  letter-spacing: .2em; text-transform: uppercase; opacity: 0; transition: opacity .6s .3s; white-space: nowrap; }
+#intro.flying .flynote { opacity: 1; }
+body.intro #cap, body.intro #stepnav, body.intro #key, body.intro #call, body.intro #zoom { display: none !important; }
+#intro .kicker { color: rgb(240,70,64); font-size: 13px; letter-spacing: .18em; }
+#intro h1 { font-size: 54px; line-height: 1.02; margin: 10px 0 16px; font-weight: 800; font-style: italic; letter-spacing: -.01em; }
+#intro p { font-size: 19px; line-height: 1.45; color: rgba(255,255,255,.9); margin: 0 0 12px; }
+#intro .go { display: flex; gap: 12px; margin-top: 22px; }
+#intro button { font: 700 15px Inter, sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: 14px 24px; cursor: pointer; border: 1px solid #fff; }
+#intro .start { background: #fff; color: #000; } #intro .free { background: none; color: #fff; }
+#intro .go { display: none; }   /* HOOK COPY (Krishna, 9 Dec): no Begin / Skip in the talk; the clicker's → starts the flight */
+#preBox .src { font-size: 12px; line-height: 1.45; color: rgba(255,255,255,.55); margin-top: 16px; }   /* HOOK COPY: the India and belt cards carry their sources */
+#preBox p b { color: #fff; }
+#intro .note { font-size: 12px; color: rgba(255,255,255,.55); margin-top: 18px; }
+
+/* tuning panel (T): tabs, groups, editable text, draggable panels, callouts and labels */
+#tune { position: fixed; top: 16px; right: calc(var(--panel) + 56px); z-index: 30; width: 330px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden;
+  background: rgba(0,0,0,.92); color: #fff; padding: 0; font-size: 12px; border: 1px solid rgba(255,255,255,.25); }
+body.sec-bottom #tune { right: 56px; max-height: calc(100vh - var(--secH) - 32px); }
+#tune[hidden] { display: none; }
+#tune .th { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px 6px; }
+#tune .th b { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; } #tune .th span { color: rgba(255,255,255,.5); font-size: 11px; }
+#tune .tt { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 10px 8px; border-bottom: 1px solid rgba(255,255,255,.2); }
+#tune .tb { overflow-y: auto; padding: 6px 14px 14px; flex: 1; }
+#tune .tr { display: grid; grid-template-columns: 110px 1fr 36px; gap: 8px; align-items: center; margin: 3px 0; }
+#tune .tr output { text-align: right; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.8); }
+#tune input[type=range] { width: 100%; accent-color: #fff; }
+#tune input[type=color] { width: 100%; height: 20px; border: none; background: none; padding: 0; }
+#tune select { width: 100%; background: #111; color: #fff; border: 1px solid #444; font: 11px Inter, sans-serif; }
+#tune .tc { display: block; margin: 4px 0; }
+#tune .ti { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 4px 0 8px; } #tune .ti > span { width: 110px; } #tune .ti label { white-space: nowrap; }
+#tune .tw { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; margin: 3px 0; }
+#tune .tw input { background: #111; color: #fff; border: 1px solid #444; font: 11px Inter, sans-serif; padding: 3px 5px; }
+#tune button { font: 600 11px Inter, sans-serif; color: #000; background: #fff; border: none; padding: 6px 10px; margin: 2px 4px 2px 0; cursor: pointer; }
+#tune .tt button { background: none; color: rgba(255,255,255,.7); border: 1px solid rgba(255,255,255,.25); margin: 0; padding: 5px 8px; }
+#tune .tt button.on { background: #fff; color: #000; }
+#tune details { border-bottom: 1px solid rgba(255,255,255,.12); padding: 6px 0; }
+#tune summary { cursor: pointer; font-weight: 700; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.85); }
+#tune .tn { color: rgba(255,255,255,.55); font-size: 11px; line-height: 1.4; margin-top: 5px; }
+#tune textarea { width: 100%; height: 90px; margin-top: 6px; background: #111; color: #ddd; border: 1px solid #444; font: 10px monospace; }
+body.tune-move #cap, body.tune-move #stepnav, body.tune-move #key, body.tune-move #introBox, body.tune-move #call .cb { outline: 2px dashed #fff; outline-offset: 3px; cursor: move; }
+body.tune-move #cap *, body.tune-move #stepnav *, body.tune-move #key * { cursor: move; }
+body.tune-move #call .cb { pointer-events: auto; cursor: ew-resize; }
+body.tune-move #mapwrap, body.tune-move #intro { cursor: move; }
+body.tune-edit [contenteditable="true"] { outline: 1px dashed #ffd84a; outline-offset: 2px; cursor: text; }
+/* presenter / exhibition mode notice (P key, 4 Dec): a plain working notice, shown 1.8 s; not a designed element */
+#modeflash { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 60; background: rgba(0,0,0,.84); color: #fff; font: 600 13px Inter, sans-serif; padding: 7px 12px; pointer-events: none; }
+</style>
+</head>
+<body class="panel-off">
+<canvas id="paper"></canvas>
+<div id="stage">
+  <div id="mapwrap">
+    <div id="call" hidden></div>
+    <canvas id="base"></canvas>
+    <svg id="under"><g id="view0"><g id="water"></g></g></svg>
+    <canvas id="map"></canvas>
+    <svg id="lines"><g id="view"><g id="blocks"></g><path id="belt"></path></g></svg>
+    <svg id="labels"></svg>
+    <div id="zoom"><button id="zin" title="Zoom in (+)"><svg width="8" height="8" viewBox="0 0 8 8"><path d="M2.63 7.04V0H4.41V7.04H2.63ZM0 4.41V2.63H7.04V4.41H0Z" fill="#341B14"/></svg></button><button id="zout" title="Zoom out (−)"><svg width="7" height="2" viewBox="0 0 7 2"><path d="M6.96 0V1.78H0V0H6.96Z" fill="#341B14"/></svg></button><button id="zfit" title="Whole site (0)"><svg width="11" height="12" viewBox="0 0 11 12" fill="none"><path d="M0.5 10.666H10.5V5.066L5.5 0.666L0.5 5.066V10.666Z" stroke="#000"/></svg></button><button id="menu" aria-expanded="false" title="Layers and year (M)"><span class="bars"><i></i><i></i><i></i></span></button></div>
+  </div>
+</div>
+<!-- the right panel is the section, sharing the map's north–south axis (Krishna, 1 Dec) -->
+<aside id="panel"><div id="secwrap"><canvas id="sec"></canvas></div></aside>
+<div id="drawer" hidden>
+  <h3>Year</h3>
+  <div id="yearbox">
+    <div id="yearbig">2026</div>
+    <div><input type="range" id="yearsl" min="2017" max="2026" step="1" value="2026"></div>
+    <div></div><div id="yticks"></div>
+    <div id="yearnote"></div>
+  </div>
+  <div style="margin-top:10px"><button class="play" id="play">▶ Play 2017–2026</button></div>
+  <h3>Layers</h3>
+  <div id="legend"></div>
+</div>
+<div id="key" hidden></div>
+<div id="stepnav" hidden></div>
+<div id="cap" hidden></div>
+<div id="intro" hidden><div class="box" id="introBox">
+  <div class="kicker">Shifting Ground · Sangrur and Barnala, Punjab</div>
+  <h1>The rice, the water under it, and the fire after it</h1>
+  <p>Eleven blocks in Punjab grow rice through the summer monsoon on water pumped from under the fields. This map builds up one layer at a time: the rice, the water it takes beyond what the ground gives back, how far that water has fallen, and the burning that ends each season.</p>
+  <p>Five short steps, about two minutes. Then explore it yourself.</p>
+  <div class="go"><button class="start">Begin →</button><button class="free">Skip to explore</button></div>
+  <div class="note">Draft interface for review. Every number on it is linked to its source; hover any dot or well.</div>
+</div><div class="box" id="preBox" hidden></div><div class="flynote">Punjab, India &nbsp;→&nbsp; Sangrur and Barnala: 11 blocks</div></div>
+<div id="tune" hidden></div>
+<div id="modeflash" hidden></div>
+<div id="tip"></div>
+<div id="credit"></div>
+<script src="data/layers_data.js"></script>
+<script src="data/context_paddy.js?v=500"></script>
+<script src="data/punjab_layer.js?v=3"></script>
+<script src="data/southasia_layer.js?v=1"></script>   <!-- HOOK COPY: India and the belt (build_southasia.py) -->
+<script src="data/water_lines.js?v=1"></script>
+<script src="data/borders.js?v=1"></script>
+<script src="layers.js?v=p1"></script>
+<script src="layers_tune.js?v=p1"></script>
+</body>
+</html>
