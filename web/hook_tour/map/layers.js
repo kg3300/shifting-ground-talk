@@ -905,8 +905,12 @@ function goStep(n, quiet) {
   S.inStep = true; for (const l of LAYERS) { const v = !!st.on[l.id] && !(st.later && st.later.on[l.id]); if (S.on[l.id] !== v) setLayer(l.id, v); } S.inStep = false;
   const g = st.ghost || {}; tween(S.t, "gRice", g.rice || 0, 900); tween(S.t, "gUnits", g.units || 0, 900); tween(S.t, "dim", st.dim || 0, 900); tween(S.t, "border", st.border || 0, 900);
   setYear(st.year);
-  FIT = fitSite(); if (st.view === "belt") flyTo(FIT); else if (st.view === "fire") flyTo(fitBox(T.fireBox, .02));
-  setTimeout(() => { renderCap(); renderKey(); }, 60);
+  FIT = fitSite(); const to = st.view === "belt" ? FIT : st.view === "fire" ? fitBox(T.fireBox, .02) : null; if (to) flyTo(to);
+  // HOOK COPY (9 Dec): the wells caption counts the wells in view, and the talk now reaches it from Burnt's close-up, so it is written for
+  // where the camera is going, not where it is mid-flight (it read "The 2 wells" until the camera landed)
+  const capAt = () => { if (!to) return renderCap(); const o = { k: S.k, tx: S.tx, ty: S.ty }; Object.assign(S, { k: to.k, tx: to.tx, ty: to.ty });
+    try { renderCap(); } finally { Object.assign(S, o); } };
+  setTimeout(() => { capAt(); renderKey(); }, 60);
   if (st.later) { const i = S.step, L = st.later; S.laterT = setTimeout(() => { if (S.step !== i) return; S.waiting = false;
     S.inStep = true; for (const id in L.on) setLayer(id, true); S.inStep = false;
     if (L.dim != null) tween(S.t, "dim", L.dim, 900); if (L.border != null) tween(S.t, "border", L.border, 900); renderKey(); dirty = true; }, LATER_MS); }
