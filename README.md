@@ -11,7 +11,7 @@ Built from the coursework folder by `Review2_Prototype/kit/build_talk_site.py`; 
 - Satellite: Sentinel-2 cloudless, https://s2maps.eu by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2023), CC BY-NC-SA 4.0.
 - Paddy share: Open-SARice-10 (Zenodo 18905953), CC BY 4.0.
 - Groundwater: Central Ground Water Board, via INGRES and the India Data Portal.
-- Burnt fields: Sentinel-2 burn scars, mapped by this project (20 m), checked blind against field-level labels (93.5%).
+- Burnt fields: Sentinel-2 burn scars, mapped by this project (20 m), checked blind (93.5%).
 - Lines and places: Natural Earth; © OpenStreetMap contributors (ODbL 1.0); district outlines from geoBoundaries (ODbL 1.0).
 - Type: Inter (The Inter Project Authors), SIL Open Font License 1.1, bundled from Fontsource (web/fonts/inter/LICENSE).
 - Collage photographs: archive and press images, used for academic critique; sources listed in the collage notes. (To verify: rights.)
