@@ -8,7 +8,8 @@
 //      the 15 section wells ride the turning plane and slide to the spots where their lines drop in the section;
 //   4. the section opens with ?from=hook and builds itself from that line.
 // What differs from flip.js: positions come from this map's own frame (data/flip_data.js: outline and wells in mm), the snapshot is
-// composed from this map's canvases, and the section's well file is not fetched (it is in flip_data.js).
+// composed from this map's canvases and clipped by CSS (no PNG encoding, so the move starts at once on the press), and the section's
+// well file is not fetched (it is in flip_data.js). The section's geometry module is loaded ahead, while the map is shown.
 // Not a copy of the exhibition map's behaviour: the exhibition map has no flip.
 (function () {
 "use strict";
@@ -27,11 +28,14 @@ function snapshot(box, S) {
   c.strokeStyle = T.lcBlock || "#fff"; c.globalAlpha = T.laBlock ?? 0.5; c.lineWidth = (T.lwBlock ?? 0.8) / S.k; c.lineJoin = "round";
   for (const p of document.querySelectorAll("#blocks path")) { const dd = p.getAttribute("d"); if (dd) c.stroke(new Path2D(dd)); }
   c.restore();
-  try { return cv.toDataURL("image/png"); } catch (e) { return null; }
+  return cv;
 }
+const GEO_URL = "../../section/geometry.js";
+let GEO = null; const geo = () => GEO || (GEO = import(GEO_URL).catch(e => { GEO = null; throw e; }));
+setTimeout(() => geo().catch(() => {}), 4000);          // loaded ahead (cached), so the press does not wait on the network
 
 window.flipToSectionCanvas = async function ({ url = "../../section/index.html?from=hook", fromWidth = 3, freezeAt = null } = {}) {
-  const { SECTION, frameToScreen, wellXs, WELL_ICON } = await import("../../section/geometry.js");
+  const { SECTION, frameToScreen, wellXs, WELL_ICON } = await geo();
   const T = FLIP_TIMES, L = window.__layers, S = L.S, F_ = FLIP_DATA;
   const box = document.getElementById("mapwrap").getBoundingClientRect();
   const P = ([x, y]) => ({ x: box.left + S.tx + x * S.k, y: box.top + S.ty + y * S.k });            // map mm -> screen px
@@ -48,10 +52,11 @@ window.flipToSectionCanvas = async function ({ url = "../../section/index.html?f
   const NS = "http://www.w3.org/2000/svg";
 
   const veil = Object.assign(document.createElement("div"), { style: "position:fixed;inset:0;background:#fff;opacity:0;z-index:150;pointer-events:none" });
-  const red = document.createElementNS(NS, "svg");
-  red.setAttribute("style", `position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:151;pointer-events:none;transform-origin:${cx}px ${cy}px`);
-  red.innerHTML = `<defs><clipPath id="flipClip"><path d="${pts.map(ringPath).join(" ")}"/></clipPath></defs>` +
-    (snap ? `<image href="${snap}" x="${box.left}" y="${box.top}" width="${box.width}" height="${box.height}" clip-path="url(#flipClip)" preserveAspectRatio="none"/>` : "");
+  const red = document.createElement("div");          // the map inside the outline: the snapshot canvas, clipped to the outline's rings
+  red.setAttribute("style", `position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:151;pointer-events:none;transform-origin:${cx}px ${cy}px;` +
+    `clip-path:path("${pts.map(ringPath).join(" ")}")`);
+  Object.assign(snap.style, { position: "absolute", left: box.left + "px", top: box.top + "px", width: box.width + "px", height: box.height + "px" });
+  red.append(snap);
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("style", "position:fixed;inset:0;width:100vw;height:100vh;z-index:152;pointer-events:none");
   const path = document.createElementNS(NS, "path");

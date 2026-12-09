@@ -156,6 +156,11 @@ const SAT = { inner: { img: new Image(), x: 0, y: 0, w: 3816 / 8, h: 4043 / 8 },
               sa: SA ? { img: new Image(), ...SA.sat, fade: 1500 } : null, saB: SA ? { img: new Image(), ...SA.satBelt, fade: 300 } : null };   // HOOK COPY
 let satN = 0;                                         // images loaded so far (the cached base redraws as each arrives)
 for (const k of ["inner", "outer", "far", "pj", "sa", "saB"]) { const L = SAT[k]; if (!L) continue; L.img.onload = () => { L.ok = true; L.src = k === "inner" ? L.img : faded(L); satN++; dirty = true;
+  // HOOK COPY (9 Dec): then as an ImageBitmap, the same pixels, which the GPU keeps: drawing it is several times faster than the faded canvas or the <img>
+  if (window.createImageBitmap) createImageBitmap(L.src).then(async b => { L.src = b; L.mips = [b]; dirty = true;
+    // and a chain of halves, each shrunk once with high quality, for frames while the camera moves (drawBase)
+    for (let m = b; m.width > 256 && m.height > 256;) { m = await createImageBitmap(m, { resizeWidth: Math.round(m.width / 2), resizeHeight: Math.round(m.height / 2), resizeQuality: "high" }); L.mips.push(m); }
+  }).catch(() => {});
   if (k === "inner" && L.img.decode) L.img.decode().catch(() => {}); }; }   // decode the 15-megapixel mosaic now, not on the flight's first frame over it
 if (S.base === "dark") { SAT.inner.img.src = "data/satellite_s2_2023.jpg"; SAT.outer.img.src = "data/satellite_s2_2023_outer.jpg"; SAT.far.img.src = "data/satellite_s2_2023_far.jpg"; if (SAT.pj) SAT.pj.img.src = "data/satellite_s2_2023_punjab.jpg";
   if (SAT.sa) { SAT.sa.img.src = "data/satellite_s2_2023_southasia.jpg"; SAT.saB.img.src = "data/satellite_s2_2023_belt.jpg"; } }
@@ -168,13 +173,17 @@ function faded(L) {                                   // alpha ramps 0 -> 1 over
     g.fillStyle = gr; g.fillRect(0, 0, w, h); }
   return cv;
 }
-function drawBase(c) {
+// HOOK COPY: each view shows only its own mosaic (the sharper ones would read as patches; the Punjab one has a hole west of the title page's view).
+// Each set is cached on its own layer (drawMap), so a cross-fade only changes the layer's opacity instead of redrawing the images every frame.
+const SAT_SETS = { exhibition: ["pj", "far", "outer", "inner"], india: ["sa"], belt: ["saB"] };
+// fast (the camera is moving): each image's pre-shrunk copy closest above the size it is drawn at, with plain smoothing (about 8x quicker than
+// "high" on the full image, and never shrunk by more than half, so no shimmer). At rest the full image with "high", as before (drawMap redraws it).
+function drawBase(c, set = "exhibition", fast = false) {
   if (S.base === "paper") return;        // the Figma export draws the base on its own layer
-  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.globalAlpha = TU.satA;     // satellite brightness (on the black ground)
-  // HOOK COPY: each view shows only its own mosaic (the sharper ones would read as patches; the Punjab one has a hole west of the title page's view)
-  const fI = 1 - S.t.saI, fB = fI * (1 - S.t.saB);
-  for (const L of [SAT.sa, SAT.saB, SAT.pj, SAT.far, SAT.outer, SAT.inner]) { const f = L === SAT.sa ? S.t.saI : L === SAT.saB ? S.t.saB : fB; if (!L || !L.ok || f < 0.001) continue;   // India: its mosaic only; belt: its own; the steps: exactly the exhibition's
-    c.globalAlpha = TU.satA * f; c.drawImage(L.src, S.tx + L.x * S.k, S.ty + L.y * S.k, L.w * S.k, L.h * S.k); }
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = fast ? "low" : "high"; c.globalAlpha = TU.satA;     // satellite brightness (on the black ground)
+  for (const L of SAT_SETS[set].map(k => SAT[k])) { if (!L || !L.ok) continue; const w = L.w * S.k, h = L.h * S.k; let im = L.src;
+    if (fast && L.mips) { const px = w * S.dpr; for (const m of L.mips) if (m.width >= px) im = m; }
+    c.drawImage(im, S.tx + L.x * S.k, S.ty + L.y * S.k, w, h); }
   c.globalAlpha = 1;
 }
 
@@ -285,8 +294,8 @@ function dotsInto(buf, bw, bh, col, ox, oy, p, nx, ny, R, area, alpha) {
 }
 const MARGIN = 96, SETTLE = 160; let camAt = 0;
 const layerCache = () => ({ cv: document.createElement("canvas"), key: null, cam: null, stale: false });
-const C_CTX = layerCache(), C_RICE = layerCache(), C_FIRE = layerCache(), C_PJ = layerCache(), C_SAT = layerCache(), C_WATER = layerCache();
-const CACHES = [C_CTX, C_RICE, C_FIRE, C_PJ, C_SAT, C_WATER];
+const C_CTX = layerCache(), C_RICE = layerCache(), C_FIRE = layerCache(), C_PJ = layerCache(), C_SAT = layerCache(), C_WATER = layerCache(), C_SA = layerCache(), C_SAB = layerCache();
+const CACHES = [C_CTX, C_RICE, C_FIRE, C_PJ, C_SAT, C_WATER, C_SA, C_SAB];
 function onLayer(fn) { return (cv, md) => { const g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); fn(g, md); }; }
 function cached(C, key, render, c, alpha, now) {
   const d = S.dpr, md = Math.round(MARGIN * d), w = mapC.width + 2 * md, h = mapC.height + 2 * md, cam = C.cam;
@@ -478,7 +487,10 @@ function drawMap(now = performance.now()) {
   const c = mctx, d = S.dpr; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, MW, MH);
   bctx.setTransform(d, 0, 0, d, 0, 0); bctx.clearRect(0, 0, MW, MH);
   // the satellite and the water: four large images and ~3,000 lines cost ~35 ms a frame, so both are kept and moved like the dots
-  if (S.base !== "paper") cached(C_SAT, ["sat", TU.satA, satN, MW, MH, d, S.t.saI.toFixed(2), S.t.saB.toFixed(2)].join("|"), onLayer((g, md) => { g.setTransform(d, 0, 0, d, md, md); drawBase(g); }), bctx, 1, now);
+  if (S.base !== "paper") for (const [C, set, a] of [[C_SA, "india", S.t.saI], [C_SAB, "belt", S.t.saB], [C_SAT, "exhibition", 1 - S.t.pre]]) {   // HOOK COPY: India, the belt, then the exhibition's own
+    if (a <= 0.001) { C.stale = C.fast = false; continue; }
+    const fast = now - camAt < SETTLE; if (C.fast && !fast) C.key = null;           // drawn fast while moving: redraw at full quality once the camera rests
+    cached(C, ["sat", set, TU.satA, satN, MW, MH, d].join("|"), onLayer((g, md) => { g.setTransform(d, 0, 0, d, md, md); drawBase(g, set, fast); C.fast = fast; }), bctx, a, now); }
   if (S.t.dim > 0.001 && S.base !== "paper") { bctx.fillStyle = `rgba(0,0,0,${TU.satDim * S.t.dim})`; bctx.fillRect(0, 0, MW, MH); }   // dimmed under data (Losing Ground)
   const la = S.t.lines * (1 - S.t.intro);
   if (la > 0.001 && WP && S.base !== "paper") cached(C_WATER, ["water", TU.lcWater, TU.lwCanal, TU.lwRiver, TU.lwDrain, TU.lwStream, TU.laWater, MW, MH, d].join("|"),
@@ -636,7 +648,7 @@ function frame(now) {
   stepFlight(now);
   for (let a = anim.length - 1; a >= 0; a--) { const q = anim[a], u = Math.min(1, (now - q.t0) / q.ms); q.obj[q.key] = q.from + (q.to - q.from) * ease(u); if (u >= 1) anim.splice(a, 1); dirty = true; }
   const ck = S.k + "," + S.tx + "," + S.ty; if (ck !== camKey) { camKey = ck; camAt = now; }
-  if (!dirty && now - camAt >= SETTLE && CACHES.some(C => C.stale)) dirty = true;
+  if (!dirty && now - camAt >= SETTLE && CACHES.some(C => C.stale || C.fast)) dirty = true;   // C.fast: a satellite layer drawn while moving (HOOK COPY)
   if (dirty) { dirty = false; drawMap(now); drawSection(); placeLines(); placeLabels(); placeCall(); }
   requestAnimationFrame(frame);
 }
@@ -782,7 +794,7 @@ function renderCap() {
   const st = STEPS[S.step];
   cap.innerHTML = `<div class="kicker">${st.g} · ${S.step + 1} / ${STEPS.length}</div><h2>${st.h}</h2><p>${st.p()}</p><div class="src">${st.src}</div>
     <div class="nav"><button class="back" ${S.step ? "" : "disabled"}>← Back</button><button class="next">Next →</button></div>`;
-  cap.querySelector(".back").onclick = () => goStep(S.step - 1); cap.querySelector(".next").onclick = () => S.step === BURNT ? HOOK({ next: 1 }) : goStep(S.step + 1);   // HOOK COPY
+  cap.querySelector(".back").onclick = () => goStep(S.step - 1); cap.querySelector(".next").onclick = () => S.step === LAST ? HOOK({ next: 1 }) : goStep(S.step + 1);   // HOOK COPY
 }
 // a callout pinned to one mark, the moment its layer arrives (Drought Interfaces)
 function callAnchor(kind) {
@@ -825,13 +837,14 @@ let idleT = null; const IDLE_MS = 90000;           // the exhibition: 90 s witho
 // Presenter mode (Krishna, 4 Dec: one story, two modes): ?talk in the URL, or the P key. No idle reset; the keys are the same in both modes
 // (→ / Page Down = next, ← / Page Up = back: what a clicker sends; on the title page → is Begin, and ← on the first step returns to it).
 // HOOK COPY (9 Dec, Krishna): this folder is the talk's copy of the exhibition map (web/layers), shown by the hook after its slide 2.
-// Changes from the exhibition map, all here: always presenter mode (no idle reset, P does nothing); ← on the title page and → on Burnt
-// hand back to the hook page (postMessage); Burnt's Next button says Next. Everything else is the exhibition map, file for file.
+// Changes from the exhibition map: always presenter mode (no idle reset, P does nothing); India and the belt before the title page (PRE);
+// the wells are the last step, and → there flips the map into the soil section (flip_canvas.js); each view keeps its own satellite layer
+// (drawBase). All marked HOOK COPY. Inside a parent page, ← on India and → on the last step are posted to it instead.
 const HOOK = msg => { if (window.parent !== window) return window.parent.postMessage(Object.assign({ hookMap: 1 }, msg), "*");
   if (msg.next) { if (HOOK.going) return; HOOK.going = true;
     if (window.flipToSectionCanvas && typeof FLIP_DATA !== "undefined") return window.flipToSectionCanvas().catch(() => { location.href = "../../section/index.html"; });   // the wells flip into the section
-    document.body.style.transition = "opacity .5s"; document.body.style.opacity = 0; setTimeout(() => { location.href = "../../section/index.html"; }, 500); } };   // on its own page: after Burnt, the soil section
-const BURNT = STEPS.findIndex(q => q.id === "wells");   // HOOK COPY (9 Dec): the talk's last step, now the wells (was Burnt); the name is kept so the hand-off code reads as before
+    document.body.style.transition = "opacity .5s"; document.body.style.opacity = 0; setTimeout(() => { location.href = "../../section/index.html"; }, 500); } };   // fallback if the flip cannot run: a plain fade to the section
+const LAST = STEPS.findIndex(q => q.id === "wells");   // HOOK COPY (9 Dec): the talk's last step, the wells; → there goes to the soil section
 // HOOK COPY (9 Dec, Krishna: "India + belt in the map"): the talk opens on two views before the title page, in the title page's grammar:
 // India (hook slide 1's words), then the Green Revolution belt (hook slide 2's). → / ← move through India, the belt, Punjab (the title page), then the steps.
 const PRE = SA ? [
@@ -940,7 +953,7 @@ function bind() {
     if ((fwd || bwd) && onIntro) { e.preventDefault(); if ($("intro").classList.contains("flying")) return;   // HOOK COPY: India -> belt -> Punjab -> the steps
       if (fwd) return S.pre < PRE.length ? goPre(S.pre + 1) : hideIntro(0);
       return S.pre > 0 ? goPre(S.pre - 1) : HOOK({ back: 1 }); }
-    if (fwd && S.step === BURNT) { e.preventDefault(); return HOOK({ next: 1 }); }   // HOOK COPY: after Burnt, the soil section
+    if (fwd && S.step === LAST) { e.preventDefault(); return HOOK({ next: 1 }); }   // HOOK COPY: after the wells, the soil section
     if (fwd) goStep(S.step + 1); else if (bwd) { if (S.step === 0) showIntro(); else goStep(S.step - 1); }
     else if (e.key === "e" || e.key === "E") goStep(STEPS.length - 1); else if (e.key === "+" || e.key === "=") zoomAt(1.6, MW / 2, MH / 2);
     else if (e.key === "-") zoomAt(1 / 1.6, MW / 2, MH / 2); else if (e.key === "0") { FIT = fitSite(); flyTo(FIT, 900); } else if (e.key === "y" || e.key === "Y") S.playing ? stopPlay() : startPlay();
@@ -959,13 +972,14 @@ const st0 = Math.max(1, +(Q.get("step") || 1)) - 1;
 goStep(st0);
 if (!Q.get("step") && !Q.has("instant")) showIntro();
 if (PRE.length && !Q.get("step") && !Q.has("instant") && !Q.get("goto")) { goPre(0, true); setTimeout(placePre, 300); setTimeout(placePre, 1500); }   // HOOK COPY: the talk opens on India (placed again once the tuning has loaded)
-if (Q.get("goto")) dispatchEvent(new MessageEvent("message", { data: { hookCmd: "goto", id: Q.get("goto") } }));   // ?goto=burnt: back from the section
+if (Q.get("goto")) dispatchEvent(new MessageEvent("message", { data: { hookCmd: "goto", id: Q.get("goto") } }));   // ?goto=wells: back from the section
 if (Q.has("instant")) { stopPlay(); for (const a of anim) a.t0 = -1e9; if (Q.get("year")) setYear(+Q.get("year")); }
 requestAnimationFrame(frame);
 // canvas text (title-page names, the section panel) drawn before Inter has loaded falls back to another face and stays so: redraw once it is in
 if (document.fonts) { document.fonts.ready.then(() => { dirty = true; }); document.fonts.addEventListener("loadingdone", () => { dirty = true; }); }
 window.__layers = { S, BL, T, PYR, drawBase, redraw: () => { dirty = true; },
-  PRE, rePre: () => { if (PRE[S.pre] && !S.flight && S.t.pre > 0.99) { Object.assign(S, PRE[S.pre].view()); dirty = true; } },   // Tune: re-frame the India or belt view live settle: () => { for (const q of anim) q.obj[q.key] = q.to; anim.length = 0; },
+  settle: () => { for (const q of anim) q.obj[q.key] = q.to; anim.length = 0; },
+  PRE, rePre: () => { if (PRE[S.pre] && !S.flight && S.t.pre > 0.99) { Object.assign(S, PRE[S.pre].view()); dirty = true; } },   // Tune: re-frame the India or belt view live
   draw: () => { drawMap(); drawSection(); placeLines(); placeLabels(); placeCall(); }, goStep, unitDots, beltStage, setTalk, talk: () => TALK, STEPS, STEPS_U: STEPS, showIntro, hideIntro, punjabView, stepFlight,
   labelBoxes, callText: k => { const A = callAnchor(k); return A ? A.t : ""; } };     // for checking in the console and for layers_tune.js
 })();
