@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feasibility Prover · what would the system have to change (pass 2)</title>
+<link rel="stylesheet" href="../fonts/inter.css">
+<!-- Prover part 3, pass 2 (8 Dec 2026). Claude's pass at Krishna's request: "way stronger visually", diagramming as the way to show the data,
+     the drawing's diagrams as a source, keep the rice-to-maize farm block; it need not follow the rest of the presentation (this is the
+     software Krishna builds next semester). Drought Interfaces dropped as a reference (Krishna: different data).
+     Three diagrams, one farm-year:
+       1. the farm: the part 2 soil block (Krishna's tuning, prover_tune.json), plants switching paddy -> maize one by one;
+       2. the water: what the farm pumps a year hanging from the field like the drawing's well falls; navy within its share, red beyond;
+       3. the money: a Minard band (the drawing's section variant). Today's income is the band; the switch tears a dashed gap out of it;
+          the state's levers join as tributaries, named by who holds them; what stays dashed is what nobody pays.
+     And a ruler per 1,000 litres saved: the range Krishna chose (₹7.7 IGIDR, on profit, to this farm, on gross).
+     The model is the Prover's (index.html farmYear), copied unchanged; data.js and money.js shared. index.html untouched.
+     Palette: the drawing's inks (paper, brown line ink, navy, red = overdraft only) + gold #C8961E for money (storyboard row 9). No teal.
+     Refined 8 Dec (Krishna: "yes, refine it"): two blocks, monsoon and winter (wheat and mustard drawn in code as placeholders until there
+       are cut-outs); the water bars split by season; the levers rise from "the state" line, each named by who holds it; free power drawn as
+       the gold line the state already pays to the pump (with the saving the state keeps before D); Try it's levers in place of the caption.
+     Units: px of a 1920 x 1080 frame, scaled. Keys: → ← Page Down/Up Space step; 1–7 jump; N the numbers. -->
+<style>
+  :root { --paper:rgb(244,240,231); --ink:rgb(52,27,20); --ink2:rgba(52,27,20,.62); --ink3:rgba(52,27,20,.35); --navy:rgb(28,42,70); --red:rgb(190,22,40);
+          --gold:#C8961E; --gold2:#8a6612;
+          --u: min(calc(100vw / 1920), calc(100vh / 1080)); --oy: calc((100vh - 1080 * var(--u)) / 2); --ox: calc((100vw - 1920 * var(--u)) / 2); }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--paper); color:var(--ink); overflow:hidden;
+               font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; font-feature-settings:"tnum" 1; }
+  #frame { position:absolute; left:var(--ox); top:var(--oy); width:calc(1920 * var(--u)); height:calc(1080 * var(--u)); }
+  .abs { position:absolute; }
+  .caps { text-transform:uppercase; letter-spacing:.14em; font-weight:700; }
+  .cross { position:absolute; width:calc(18 * var(--u)); height:calc(18 * var(--u)); }
+  .cross::before, .cross::after { content:""; position:absolute; background:var(--ink2); }
+  .cross::before { left:calc(8.5 * var(--u)); top:0; width:1px; height:100%; } .cross::after { top:calc(8.5 * var(--u)); left:0; height:1px; width:100%; }
+
+  /* head */
+  #steps { left:calc(40 * var(--u)); top:calc(34 * var(--u)); display:flex; gap:calc(4 * var(--u)); }
+  #steps button { font:700 calc(13 * var(--u)) Inter, sans-serif; letter-spacing:.12em; text-transform:uppercase; color:var(--ink2); background:none;
+                  border:1px solid var(--ink3); padding:calc(8 * var(--u)) calc(12 * var(--u)); cursor:pointer; }
+  #steps button .n { font-weight:800; margin-right:calc(6 * var(--u)); color:var(--ink3); }
+  #steps button.on { background:var(--ink); color:var(--paper); border-color:var(--ink); } #steps button.on .n { color:var(--gold); }
+  #steps button.done { color:var(--ink); border-color:var(--ink2); }
+  #title { left:calc(40 * var(--u)); top:calc(84 * var(--u)); font-weight:800; font-style:italic; text-transform:uppercase; font-size:calc(40 * var(--u)); line-height:1; letter-spacing:-.005em; }
+  #farm { left:calc(40 * var(--u)); top:calc(134 * var(--u)); font-size:calc(19 * var(--u)); }
+  #farm b { font-weight:800; } #farm .red { color:var(--red); font-weight:800; }
+
+  /* 1. the farm block */
+  #axo { left:calc(40 * var(--u)); top:calc(168 * var(--u)); width:calc(780 * var(--u)); height:calc(400 * var(--u)); }
+  #axoLab { display:none; left:calc(40 * var(--u)); top:calc(178 * var(--u)); font-size:calc(13 * var(--u)); }
+  #axoLab div { margin-bottom:calc(4 * var(--u)); }
+  #axoLab .k { display:inline-block; width:calc(14 * var(--u)); height:calc(14 * var(--u)); vertical-align:middle; margin-right:calc(6 * var(--u)); }
+  #mixRead { display:none; left:calc(40 * var(--u)); top:calc(596 * var(--u)); width:calc(780 * var(--u)); text-align:center; font-size:calc(15 * var(--u)); }
+  #mixRead b { font-weight:800; }
+
+  /* 2. the water and 3. the money: SVG in frame units */
+  svg.dg { position:absolute; left:0; top:0; width:calc(1920 * var(--u)); height:calc(1080 * var(--u)); overflow:visible; pointer-events:none; }
+  svg.dg text { font-family:Inter, sans-serif; fill:var(--ink); }
+  svg.dg .cap { font-size:13px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
+  svg.dg .t { font-size:15px; } svg.dg .tb { font-size:15px; font-weight:800; } svg.dg .big { font-size:30px; font-weight:800; letter-spacing:-.01em; }
+  svg.dg .sm { font-size:12.5px; fill:var(--ink2); }
+  svg.dg .anim { transition: all .9s cubic-bezier(.3,.7,.2,1); }
+
+  /* the caption: plain type on the paper, top right */
+  #cap { left:calc(900 * var(--u)); top:calc(176 * var(--u)); width:calc(960 * var(--u)); }
+  #cap .kick { color:var(--red); font-size:calc(13 * var(--u)); }
+  #cap h2 { margin:calc(6 * var(--u)) 0 calc(8 * var(--u)); font-weight:800; font-style:italic; font-size:calc(30 * var(--u)); line-height:1.08; }
+  #cap p { margin:0; font-size:calc(18 * var(--u)); line-height:1.42; max-width:calc(900 * var(--u)); }
+  #cap p b { font-weight:800; }
+  #cap .who { margin-top:calc(6 * var(--u)); font-size:calc(14 * var(--u)); color:var(--ink2); }
+  #cap .who span { font-size:calc(11 * var(--u)); margin-right:calc(8 * var(--u)); }
+  #src { left:calc(900 * var(--u)); bottom:calc(30 * var(--u)); width:calc(980 * var(--u)); font-size:calc(12 * var(--u)); line-height:1.4; color:var(--ink2); }
+  #numsBtn { right:calc(40 * var(--u)); top:calc(34 * var(--u)); font:700 calc(13 * var(--u)) Inter, sans-serif; letter-spacing:.12em; text-transform:uppercase; background:none; border:1px solid var(--ink); color:var(--ink); padding:calc(8 * var(--u)) calc(12 * var(--u)); cursor:pointer; }
+
+  /* Try it: the levers take the caption's place, so nothing covers the diagrams */
+  #ctl { left:calc(900 * var(--u)); top:calc(166 * var(--u)); width:calc(960 * var(--u)); display:none; grid-template-columns:repeat(3, 1fr); gap:0 calc(22 * var(--u)); font-size:calc(13.5 * var(--u)); z-index:5; }
+  body.explore #ctl { display:grid; } body.explore #cap { display:none; }
+  #ctl label { display:grid; grid-template-columns:1fr auto; align-items:center; gap:calc(2 * var(--u)) calc(8 * var(--u)); padding:calc(5 * var(--u)) 0; border-top:1px solid var(--ink3); line-height:1.2; }
+  #ctl output { font-weight:800; }
+  #ctl input[type=range] { grid-column:1 / 3; width:100%; accent-color:var(--ink); margin:0; }
+  #ctl select { font:inherit; background:var(--paper); color:var(--ink); border:1px solid var(--ink3); }
+  #ctl input[type=checkbox] { accent-color:var(--ink); width:calc(16 * var(--u)); height:calc(16 * var(--u)); }
+  #ctl .x { font:700 calc(12 * var(--u)) Inter, sans-serif; letter-spacing:.12em; text-transform:uppercase; background:none; border:1px solid var(--ink); padding:calc(6 * var(--u)) calc(10 * var(--u)); cursor:pointer; align-self:center; justify-self:start; display:none; }
+  .tag { display:inline-block; font-size:calc(10 * var(--u)); font-weight:700; letter-spacing:.08em; border:1px solid currentColor; padding:0 calc(4 * var(--u)); margin-left:calc(6 * var(--u)); opacity:.75; }
+
+  /* the numbers */
+  #nums { position:fixed; right:0; top:0; height:100vh; width:calc(720 * var(--u)); background:var(--paper); border-left:1.5px solid var(--ink); transform:translateX(102%);
+          transition:transform .45s cubic-bezier(.2,.7,.2,1); overflow-y:auto; padding:calc(30 * var(--u)) calc(36 * var(--u)) calc(60 * var(--u)); z-index:6; font-size:calc(15 * var(--u)); line-height:1.45; }
+  #nums.on { transform:none; }
+  #nums h3 { font-size:calc(13 * var(--u)); letter-spacing:.12em; text-transform:uppercase; color:var(--red); margin:calc(24 * var(--u)) 0 calc(8 * var(--u)); }
+  #nums h3:first-of-type { margin-top:0; }
+  #nums .close { position:absolute; right:calc(24 * var(--u)); top:calc(22 * var(--u)); font:inherit; background:none; border:none; cursor:pointer; text-decoration:underline; color:var(--ink); }
+  #nums table { width:100%; border-collapse:collapse; } #nums td, #nums th { padding:calc(5 * var(--u)) 0; border-bottom:1px solid var(--ink3); text-align:right; vertical-align:top; }
+  #nums td:first-child, #nums th:first-child { text-align:left; padding-right:calc(10 * var(--u)); } #nums th { color:var(--ink2); font-size:calc(12 * var(--u)); letter-spacing:.08em; text-transform:uppercase; }
+  #nums li { margin-bottom:calc(5 * var(--u)); } #nums a { color:var(--ink); }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div class="cross" style="left:calc(12 * var(--u));top:calc(12 * var(--u))"></div><div class="cross" style="right:calc(12 * var(--u));top:calc(12 * var(--u))"></div>
+  <div class="cross" style="left:calc(12 * var(--u));bottom:calc(12 * var(--u))"></div><div class="cross" style="right:calc(12 * var(--u));bottom:calc(12 * var(--u))"></div>
+  <nav id="steps" class="abs"></nav>
+  <button id="numsBtn" class="abs">The numbers (N)</button>
+  <div id="title" class="abs">What would the system have to change?</div>
+  <div id="farm" class="abs"></div>
+  <canvas id="axo" class="abs" aria-label="The farm as a block of soil: 100 plants, paddy or maize"></canvas>
+  <div id="axoLab" class="abs"></div>
+  <div id="mixRead" class="abs"></div>
+  <svg class="dg" id="dg" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+  <div id="cap" class="abs"></div>
+  <div id="src" class="abs"></div>
+<aside id="ctl" class="abs" aria-label="Try every lever">
+    <label>Block <select id="cBlock"></select></label>
+    <label>Farm size <output id="oAc"></output><input id="cAc" type="range" min="1" max="25" step="1"></label>
+    <label>Monsoon: paddy → maize <output id="oM"></output><input id="cM" type="range" min="0" max="100" step="10"></label>
+    <label><span>Winter: wheat → <select id="cAlt"><option value="mustard">mustard</option><option value="gram">gram</option></select></span><output id="oW"></output><input id="cW" type="range" min="0" max="100" step="10"></label>
+    <label>A · buys at the support price <input id="cA" type="checkbox"></label>
+    <label><span>Without A: market below support price<span class="tag">ASSUMED</span></span><output id="oG"></output><input id="cG" type="range" min="0" max="50" step="5"></label>
+    <label><span>C · Punjab's maize incentive<span class="tag">PRESS</span></span> <input id="cC" type="checkbox"></label>
+    <label><span>D · free power paid as cash<span class="tag">PRESS</span></span> <input id="cD" type="checkbox"></label>
+    <label>B · paid per 1,000 L not pumped <output id="oB"></output><input id="cB" type="range" min="0" max="20" step="0.5"></label>
+    <button class="x" id="ctlBack">Back to the steps</button>
+  </aside>
+</div>
+<aside id="nums" aria-label="The numbers"></aside>
+
+<script src="data.js"></script>
+<script src="money.js?v=2dec"></script>
+<script>
+// ---------- the Prover's model, copied unchanged from index.html (farmYear, 22 Nov) ----------
+const ACRE_HA = 0.4047, HAM_M3 = 10000;
+const stageNow = b => b[4] / b[3] * 100;
+function farmYear(b, acres, m, w, alt, price) {
+  const C = CROPS, safe = b[3] * HAM_M3 / b[2] * acres * ACRE_HA;
+  const nowP = safe * stageNow(b) / 100;
+  const planP = nowP * ((1 - m) * C.paddy.mm + m * C.maize.mm + (1 - w) * C.wheat.mm + w * alt.mm) / (C.paddy.mm + C.wheat.mm);
+  const incNow = acres * (C.paddy.q * C.paddy.msp + C.wheat.q * C.wheat.msp);
+  const incPlan = acres * ((1 - m) * C.paddy.q * C.paddy.msp + m * C.maize.q * price(C.maize) + (1 - w) * C.wheat.q * C.wheat.msp + w * alt.q * price(alt));
+  return { safe, nowP, planP, saved: nowP - planP, incNow, incPlan };
+}
+const IGIDR = BENCHMARKS.find(x => x.rs === 7.7).rs;   // lowest outside estimate of what's needed (Gupta & Mitra 2025, on profit)
+const SUNAM = BLOCKS.findIndex(b => b[0] === "Sunam");
+const BASE = { block: SUNAM, acres: 5, m: 1, w: 1, alt: "mustard", gap: 0.15, A: false, C: false, D: false, B: 0 };
+const S = { ...BASE };
+function compute(s = S) {
+  const b = BLOCKS[s.block], alt = CROPS[s.alt], atMSP = c => c.msp, atMkt = c => c.msp * (1 - s.gap);
+  const rM = farmYear(b, s.acres, s.m, s.w, alt, atMkt), rA = farmYear(b, s.acres, s.m, s.w, alt, atMSP), r = s.A ? rA : rM;
+  const saved = r.saved;
+  const amt = { crops: rM.incPlan, A: s.A ? rA.incPlan - rM.incPlan : 0,
+                C: s.C ? s.m * s.acres * ACRE_HA * MAIZE_INCENTIVE_HA : 0,
+                D: s.D ? (r.nowP - r.planP) * POWER_RS_PER_M3 : 0, B: Math.max(0, saved) * s.B };
+  const paid = amt.crops + amt.A + amt.C + amt.D + amt.B;
+  const per = x => saved > 0 ? x / saved : 0;
+  return { b, alt, r, rM, saved, today: r.incNow, amt, paid, income: paid - r.incNow,
+           pctNow: Math.round(r.nowP / r.safe * 100), pctPlan: Math.round(r.planP / r.safe * 100), within: r.planP <= r.safe,
+           need: per(r.incNow - r.incPlan), needMkt: per(rM.incNow - rM.incPlan), c: per(amt.C), d: per(amt.D), bb: s.B,
+           open: per(Math.max(0, r.incNow - paid)), stateCost: amt.C + amt.B,
+           powCash: r.nowP * POWER_RS_PER_M3, powBill: r.planP * POWER_RS_PER_M3,
+           ...(() => { const C = CROPS, base = (C.paddy.mm + C.wheat.mm) * 1e3, n = r.nowP / base;   // million L, split by season
+             return { monNow: n * C.paddy.mm, winNow: n * C.wheat.mm, monPlan: n * ((1 - s.m) * C.paddy.mm + s.m * C.maize.mm), winPlan: n * ((1 - s.w) * C.wheat.mm + s.w * alt.mm) }; })() };
+}
+const rs = n => (n < -0.5 ? "−" : "") + "₹" + Math.round(Math.abs(n)).toLocaleString("en-IN");
+const r1 = n => "₹" + n.toFixed(1);
+const ML = m3 => (m3 / 1e3).toFixed(1);
+
+// ---------- the steps (the talk's order) ----------
+const STEPS = [
+  { id: "today", tab: "Today", set: { m: 0, w: 0 },
+    cap: k => ({ kick: "One farm, today", h: "Paddy, then wheat",
+      p: `A ${S.acres}-acre farm in ${k.b[0]} pumps <b>${(k.pctNow / 100).toFixed(1)} times</b> its share of the groundwater: the red, hanging below the line. Its crops bring in <b>${rs(k.today)}</b> a year, all bought at the support price. The state pays <b>${rs(k.powCash)}</b> more for the power to pump it: the gold line running down to the well.`,
+      src: "Water: CGWB assessment 2025–26 (INGRES): the farm takes its block's safe limit by area. Irrigation by crop: field studies in Punjab and Haryana. Income: gross, district yield × support price (PIB)." }) },
+  { id: "switch", tab: "The switch", set: { m: 1, w: 1 },
+    cap: k => ({ kick: "The switch", h: "Paddy to maize, wheat to mustard",
+      p: `The red is gone: the farm now pumps <b>${k.pctPlan}%</b> of its share. But it earns <b>${rs(-k.income)}</b> less a year: the dashed tear in the band. That is <b>${r1(k.needMkt)}</b> for every 1,000 litres it no longer pumps. The state, meanwhile, saves <b>${rs(k.powCash - k.powBill)}</b> on power.`,
+      src: "The new crops sell 15% below the support price (assumed). Mustard's water is an estimate (PAU counts and trials). Wheat and mustard are drawn as placeholders until there are cut-outs." }) },
+  { id: "A", tab: "A · the buyer", set: { m: 1, w: 1, A: true },
+    cap: k => ({ kick: "Lever A", h: "The state buys maize and mustard at the support price",
+      p: `<b>+${rs(k.amt.A)}</b> a year. The tear narrows to <b>${rs(-k.income)}</b>: ${r1(k.need)} per 1,000 litres. It does not close.`,
+      who: "Union government: CACP, Cabinet, Food Corporation of India",
+      src: "Support prices: PIB, kharif 2026–27 and rabi 2027–28. What buying at the support price would cost the state is not yet counted (at most the price difference, less what it recovers by reselling)." }) },
+  { id: "C", tab: "C · the incentive", set: { m: 1, w: 1, A: true, C: true },
+    cap: k => ({ kick: "Lever C · paid today", h: "Punjab's maize incentive",
+      p: `₹17,500 for each hectare moved to maize: <b>+${rs(k.amt.C)}</b> a year, <b>${r1(k.c)}</b> for every 1,000 litres saved. This is what is on offer today: <b>under half</b> of even the lowest estimate of what's needed.`,
+      who: "Punjab Department of Agriculture, since 2025",
+      src: "Press: Babushahi, 4 Jun 2025; PTI via ThePrint, 3 May 2026. To verify at Punjab's notice." }) },
+  { id: "D", tab: "D · the power", set: { m: 1, w: 1, A: true, C: true, D: true },
+    cap: k => ({ kick: "Lever D · a change, at no extra cost", h: "Free power, paid as cash",
+      p: `The state pays the farm today's power subsidy as money (${rs(k.powCash)}), and the farm pays for the power it uses (${rs(k.powBill)}): <b>+${rs(k.amt.D)}</b>, ${r1(k.d)} per 1,000 litres. The farm is still <b>${rs(-k.income)}</b> a year short.`,
+      who: "Government of Punjab and its power utility",
+      src: "Press: ₹9,992–10,413 crore a year ÷ 24.9 billion m³ pumped = ₹4.0–4.2 per 1,000 litres. To verify at the PSERC tariff order." }) },
+  { id: "gap", tab: "The gap", set: { m: 1, w: 1, A: true, C: true, D: true },
+    cap: k => ({ kick: "The finding", h: "What the state pays, against what it would take",
+      p: `Paid today: about <b>${r1(k.c)}</b> per 1,000 litres saved. With free power as cash: <b>${r1(k.c + k.d)}</b>, about the lowest outside estimate. On this farm's own figures, <b>${r1(k.open)}</b> is still missing: ${rs(-k.income)} a year that nobody pays.`,
+      src: "Said openly: income is gross, not net, so this farm's figure is about 1.8× too high; the 15% market gap is assumed; mustard's water is estimated; C and D rest on press figures. The fix: CACP cost of cultivation for Punjab." }) },
+  { id: "try", tab: "Try it", set: null },
+];
+let step = 0;
+
+// ---------- 1. the farm: two blocks of soil, monsoon and winter (part 2's block, Krishna's tuning, in the drawing's inks) ----------
+const rice = new Image(), maize = new Image(); rice.src = "rice.png"; maize.src = "maize.png";
+const shuffle = seed => { let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const a = [...Array(100).keys()]; for (let i = 99; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ORDER = shuffle(7), ORDER_W = shuffle(11);
+const AXO = { mode: "dots", spacing: 1, dot: 0.56, gamma: 0.6, cut: 0, plant: 2, contrast: 1.7, bright: 1, pond: 0.8, water: "#55748b" };   // prover_tune.json (Krishna, 11 Nov)
+fetch("prover_tune.json").then(r => r.ok ? r.json() : null).catch(() => null).then(t => { if (t) Object.assign(AXO, t); axo.key = ""; render(); });
+const PAPER = [244, 240, 231], INK = [52, 27, 20];
+// the winter crops have no cut-outs yet: drawn here in greys, as the photos are after the grey filter (Claude's drawings, to replace)
+function glyph(kind) {
+  const c = document.createElement("canvas"); c.width = 120; c.height = 220; const g = c.getContext("2d"); g.lineCap = "round";
+  const rnd = (() => { let s = kind === "wheat" ? 3 : 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  if (kind === "wheat") {
+    for (let i = 0; i < 9; i++) {           // stalks fanning from the base, each with an ear and awns
+      const a = (i - 4) * 0.075 + (rnd() - .5) * .05, L = 150 + rnd() * 40, x = 60 + Math.sin(a) * L, y = 215 - Math.cos(a) * L;
+      g.strokeStyle = "#7a7a7a"; g.lineWidth = 2.2; g.beginPath(); g.moveTo(60, 215); g.quadraticCurveTo(60 + Math.sin(a) * L * .5, 215 - Math.cos(a) * L * .55, x, y); g.stroke();
+      g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = "#3f3f3f"; g.beginPath(); g.ellipse(0, -16, 5.5, 19, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#555"; g.lineWidth = 1; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(0, -30 + k * 5); g.lineTo(k % 2 ? 9 : -9, -42 + k * 5); g.stroke(); }
+      g.beginPath(); g.moveTo(0, -34); g.lineTo(0, -58); g.stroke(); g.restore();
+    }
+    g.strokeStyle = "#6a6a6a"; g.lineWidth = 3; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(60, 214); g.quadraticCurveTo(60 + (i - 1.5) * 25, 175, 60 + (i - 1.5) * 42, 150 + rnd() * 20); g.stroke(); }   // leaves
+  } else {
+    g.strokeStyle = "#5a5a5a"; g.lineWidth = 3; g.beginPath(); g.moveTo(60, 218); g.lineTo(60, 40); g.stroke();
+    const tips = [[60, 40]];
+    for (let i = 0; i < 6; i++) { const y = 70 + i * 22, sgn = i % 2 ? 1 : -1, tx = 60 + sgn * (28 + rnd() * 22), ty = y - 40 - rnd() * 15;
+      g.lineWidth = 1.8; g.beginPath(); g.moveTo(60, y); g.quadraticCurveTo(60 + sgn * 10, y - 18, tx, ty); g.stroke(); tips.push([tx, ty]); }
+    g.fillStyle = "#4a4a4a"; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(60 + (i - 1) * 22, 196 - i * 6, 9, 22, (i - 1) * .7, 0, Math.PI * 2); g.fill(); }   // broad leaves at the foot
+    for (const [x, y] of tips) for (let k = 0; k < 9; k++) {      // the flower heads: small pale discs with a dark eye
+      const fx = x + (rnd() - .5) * 26, fy = y + (rnd() - .5) * 20; g.fillStyle = "#a8a8a8"; g.beginPath(); g.arc(fx, fy, 4.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#555"; g.beginPath(); g.arc(fx, fy, 1.4, 0, Math.PI * 2); g.fill(); }
+  }
+  return c;
+}
+const WINTER = { wheat: glyph("wheat"), mustard: glyph("mustard"), gram: glyph("mustard") };   // gram drawn as mustard for now (to draw)
+// Krishna's cut-outs, when they exist: wheat.png, mustard.png, gram.png in this folder (transparent PNG, one plant standing, like rice.png 283 x 340).
+// Add each file's name to CUTOUTS once it is in the folder; it replaces the placeholder, greyed with the same tuning as rice and maize.
+const CUTOUTS = [];   // e.g. ["wheat", "mustard"]
+const CUT = {};
+for (const name of CUTOUTS) { const im = new Image(); im.onload = () => { CUT[name] = im; axo.key = ""; }; im.src = name + ".png"; }
+function winterImg(name) {
+  const im = CUT[name]; if (!im) return WINTER[name];
+  const fk = `${name}|${AXO.contrast}|${AXO.bright}`; if (im._fk === fk) return im._g;
+  const cc = document.createElement("canvas"); cc.width = im.naturalWidth; cc.height = im.naturalHeight; const cg = cc.getContext("2d");
+  cg.filter = `grayscale(1) contrast(${AXO.contrast}) brightness(${AXO.bright})`; cg.drawImage(im, 0, 0); im._fk = fk; im._g = cc; return cc;
+}
+const axo = { cv: null, scene: document.createElement("canvas"), lo: document.createElement("canvas"), key: "", m: 0, w: 0, tm: 0, tw: 0 };
+function greyed() {
+  const fk = `${AXO.contrast}|${AXO.bright}`; if (axo.fk === fk && axo.f) return axo.f;
+  const f = [rice, maize].map(im => { if (!im.complete || !im.naturalWidth) return null;
+    const cc = document.createElement("canvas"); cc.width = im.naturalWidth; cc.height = im.naturalHeight; const cg = cc.getContext("2d");
+    cg.filter = `grayscale(1) contrast(${AXO.contrast}) brightness(${AXO.bright})`; cg.drawImage(im, 0, 0); return cc; });
+  if (!f.includes(null)) { axo.fk = fk; axo.f = f; } return f;
+}
+function drawAxo(nM, nW) {
+  const cv = axo.cv, dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const sc = axo.scene; sc.width = W; sc.height = H; const g = sc.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  const N = 10, c = Math.min(W * 0.985 / (4 * N * 0.866 + 0.6), H * 0.97 / (N + 2.3 + 2.2)), hx = c * 0.866, hy = c * 0.5, depth = c * 2.2;
+  const f = greyed(), alt = winterImg(S.alt);
+  const block = (ox, oy, n, order, wet, imgs) => {
+    const P = (i, j) => [ox + (i - j) * hx, oy + (i + j) * hy];
+    const [tx, ty] = P(0, 0), [rx, ry] = P(N, 0), [bx, by] = P(N, N), [lx, ly] = P(0, N);
+    const poly = (pts, fill) => { g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill(); };
+    poly([[lx, ly], [bx, by], [bx, by + depth], [lx, ly + depth]], "#8c8c8c");
+    poly([[bx, by], [rx, ry], [rx, ry + depth], [bx, by + depth]], "#606060");
+    poly([[tx, ty], [rx, ry], [bx, by], [lx, ly]], "#d4d4d4");
+    const sw = new Set(order.slice(0, n)), inset = (1 - AXO.pond) / 2;
+    if (wet) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (!sw.has(i * N + j))
+      poly([P(i + inset, j + inset), P(i + 1 - inset, j + inset), P(i + 1 - inset, j + 1 - inset), P(i + inset, j + 1 - inset)], AXO.water);
+    const cells = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) cells.push([i, j]);
+    cells.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+    for (const [i, j] of cells) { const im = imgs[sw.has(i * N + j) ? 1 : 0]; if (!im) continue;
+      const [x, y] = P(i + 0.5, j + 0.5), h = c * AXO.plant, w = h * im.width / im.height; g.drawImage(im, x - w / 2, y - h * 0.96, w, h); }
+    return { cx: ox, foot: by + depth };
+  };
+  const oy = c * 2.3, xM = 2 * N * hx * 0.5 + c * 0.2, xW = W - 2 * N * hx * 0.5 - c * 0.2;
+  const bM = block(xM, oy, nM, ORDER, true, f), bW = block(xW, oy + c * 0.6, nW, ORDER_W, false, [winterImg("wheat"), alt]);
+  axo.geo = { xM: bM.cx / W, xW: bW.cx / W, foot: Math.max(bM.foot, bW.foot) / H };
+  // the dot screen, as part 2: brown ink on the drawing's paper (the paddy water in its own colour)
+  const sp = AXO.spacing, cols = Math.round(W / sp), rows = Math.round(H / sp), lo = axo.lo; lo.width = cols; lo.height = rows;
+  const lg = lo.getContext("2d", { willReadFrequently: true }); lg.imageSmoothingEnabled = true; lg.imageSmoothingQuality = "high"; lg.drawImage(sc, 0, 0, cols, rows);
+  const d = lg.getImageData(0, 0, cols, rows).data, out = lg.createImageData(cols, rows), q = out.data, gx = W / cols, gy = H / rows, rmax = AXO.dot * gx;
+  const wc = [1, 3, 5].map(i => parseInt(AXO.water.slice(i, i + 2), 16));
+  for (let o = 0; o < d.length; o += 4) {
+    const R0 = d[o], G0 = d[o + 1], B0 = d[o + 2], coloured = Math.max(R0, G0, B0) - Math.min(R0, G0, B0) > 14, dk = 1 - (0.299 * R0 + 0.587 * G0 + 0.114 * B0) / 255;
+    let r = 0; if (coloured) r = rmax * Math.max(0.5, Math.pow(Math.max(dk, 0), AXO.gamma)); else if (dk > 0 && dk >= AXO.cut) r = rmax * Math.pow(dk, AXO.gamma);
+    const cv2 = Math.min(1, Math.PI * r * r / (gx * gy)), ink = coloured ? wc : INK;
+    for (let k = 0; k < 3; k++) q[o + k] = PAPER[k] + (ink[k] - PAPER[k]) * cv2; q[o + 3] = 255;
+  }
+  lg.putImageData(out, 0, 0); const x = cv.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.imageSmoothingEnabled = cols < W * dpr / 1.5; x.drawImage(lo, 0, 0, W, H);
+}
+rice.onload = maize.onload = () => { axo.fk = null; axo.key = ""; render(); };
+
+// ---------- 2 + 3. the water and the money (SVG, frame px) ----------
+const INKC = "rgb(52,27,20)", NAVY = "rgb(28,42,70)", RED = "rgb(190,22,40)", GOLD = "#C8961E", GOLD2 = "#8a6612", PAP = "rgb(244,240,231)";
+const L = { axoX: 40, axoY: 168, axoW: 780, axoH: 400,     // the farm (HTML canvas, frame px)
+            y0: 668, x0: 60, x1: 820, mlPx: 24,             // the water: field line, 1 million L = 24 px
+            BX0: 900, BX1: 1700, BY: 450, MK: 40,           // the money: band, 1 lakh = 40 px
+            SL: 792, bus: 812, chan: 862, pipeY: 640 };       // the state's line, the free-power ribbon's path
+const ST = { sw: 975, A: 1050, C: 1240, D: 1430, B: 1620 };
+function svgDiagrams(k) {
+  const kw = compute({ ...S, m: axo.m / 100, w: axo.w / 100 });   // the water, at the mix the blocks show right now (it drains as the plants switch)
+  const sid = STEPS[step].id, isToday = sid === "today", switched = !isToday;
+  const showGap = k.saved > 0;
+  let h = `<defs>
+    <pattern id="hatG" patternUnits="userSpaceOnUse" width="9" height="9" patternTransform="rotate(45)"><rect width="9" height="9" fill="${PAP}"/><rect width="3.6" height="9" fill="${GOLD}"/></pattern>
+    <pattern id="hatB" patternUnits="userSpaceOnUse" width="9" height="9" patternTransform="rotate(-45)"><rect width="9" height="9" fill="${PAP}"/><rect width="3.6" height="9" fill="${GOLD2}"/></pattern>
+    <pattern id="hatI" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><rect width="8" height="8" fill="${PAP}"/><rect width="1.3" height="8" fill="rgba(52,27,20,.45)"/></pattern>
+    <pattern id="soil" patternUnits="userSpaceOnUse" width="7" height="7"><rect width="7" height="7" fill="rgba(140,106,67,.16)"/><circle cx="3.5" cy="3.5" r="1.05" fill="rgba(52,27,20,.28)"/></pattern>
+    <pattern id="aq" patternUnits="userSpaceOnUse" width="6" height="6"><rect width="6" height="6" fill="${NAVY}"/><circle cx="3" cy="3" r="1.1" fill="rgba(238,226,178,.35)"/></pattern>
+  </defs>`;
+  // ---- 1. labels under the two blocks
+  const g = axo.geo || { xM: .27, xW: .74, foot: .8 }, by = L.axoY + g.foot * L.axoH + 26;
+  const pm = Math.round(axo.m), pw = Math.round(axo.w);
+  const blab = (x, head, a, b, pa) => `<text x="${x}" y="${by}" text-anchor="middle" class="cap">${head}</text>`
+    + `<text x="${x}" y="${by + 20}" text-anchor="middle" class="t"><tspan style="font-weight:800">${100 - pa}%</tspan> ${a}${pa ? ` · <tspan style="font-weight:800">${pa}%</tspan> ${b}` : ""}</text>`;
+  h += blab(L.axoX + g.xM * L.axoW, "Monsoon · June–October", "paddy", "maize", pm);
+  h += blab(L.axoX + g.xW * L.axoW, "Winter · November–April", "wheat", S.alt, pw);
+  h += `<text x="${L.axoX + L.axoW / 2}" y="${by + 44}" text-anchor="middle" class="sm">Each plant is 1% of the farm. The blue squares are paddy's standing water.</text>`;
+
+  // ---- 2. the water: what is pumped a year hangs from the field line, to scale; each bar split by season
+  const { x0, x1, y0 } = L, mlPx = Math.min(L.mlPx, Math.floor(330 / Math.max(k.r.nowP / 1e3, 1))), safe = k.r.safe / 1e3, now = k.r.nowP / 1e3;
+  const deep = y0 + Math.max(now, 4) * mlPx + 18;
+  h += `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${deep - y0}" fill="url(#soil)"/>`;
+  h += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="${INKC}" stroke-width="2.4"/>`;
+  h += `<text x="${x1 - 14}" y="${deep - 34}" text-anchor="end" class="cap">The water · pumped a year</text><text x="${x1 - 14}" y="${deep - 16}" text-anchor="end" class="sm">hanging from the field · 1 million L = ${mlPx} px</text>`;
+  const sy = y0 + safe * mlPx;
+  h += `<line x1="${x0}" y1="${sy}" x2="${x1}" y2="${sy}" stroke="${NAVY}" stroke-width="1.6" stroke-dasharray="7 5"/>`;
+  h += `<text x="${x1}" y="${sy - 8}" text-anchor="end" class="sm" style="fill:${NAVY};font-weight:700">THE FARM'S SAFE SHARE · ${ML(k.r.safe)} MILLION L</text>`;
+  const col = (cx, mon, win, monName, winName, label, sub, ghost) => {
+    const ml = mon + win, wv = 112, inS = Math.min(ml, safe), over = Math.max(0, ml - safe), op = ghost ? ' opacity=".28"' : "";
+    let s = `<line x1="${cx}" y1="${y0 - 4}" x2="${cx}" y2="${y0 + ml * mlPx}" stroke="${INKC}" stroke-width="1"/>`;
+    s += `<rect x="${cx - wv / 2}" y="${y0}" width="${wv}" height="${inS * mlPx}" fill="url(#aq)"${op}/>`;
+    s += `<rect x="${cx - wv / 2}" y="${y0 + inS * mlPx}" width="${wv}" height="${over * mlPx}" fill="${RED}"${op}/>`;
+    const ys = y0 + mon * mlPx;    // the season line: monsoon above, winter below
+    s += `<line x1="${cx - wv / 2 - 6}" y1="${ys}" x2="${cx + wv / 2 + 6}" y2="${ys}" stroke="${PAP}" stroke-width="2.4"${op}/><line x1="${cx + wv / 2}" y1="${ys}" x2="${cx + wv / 2 + 12}" y2="${ys}" stroke="${INKC}" stroke-width="1"${op}/>`;
+    if (!ghost) {
+      const lx = cx + wv / 2 + 10, m10 = Math.round(mon * 10), w10 = Math.round(ml * 10) - m10;   // so the two add up to the total shown
+      mon = m10 / 10; win = w10 / 10;
+      s += `<text x="${lx}" y="${y0 + mon * mlPx / 2 + 5}" class="t"><tspan style="font-weight:800">${monName}</tspan> ${mon.toFixed(1)}</text>`;
+      s += `<text x="${lx}" y="${ys + Math.max(win * mlPx / 2, 9) + 5}" class="t"><tspan style="font-weight:800">${winName}</tspan> ${win.toFixed(1)}</text>`;
+    }
+    s += `<circle cx="${cx}" cy="${y0}" r="5" fill="${PAP}" stroke="${INKC}" stroke-width="1.8"/>`;
+    const ly = y0 + ml * mlPx + 22;
+    s += `<text x="${cx}" y="${ly}" text-anchor="middle" class="tb"${ghost ? ' opacity=".45"' : ""}>${label}</text><text x="${cx}" y="${ly + 17}" text-anchor="middle" class="sm">${sub}</text>`;
+    return s;
+  };
+  const nm = (a, b, p) => p <= 0 ? a : p >= 1 ? b : "monsoon";
+  h += col(150, k.monNow, k.winNow, "paddy", "wheat", `${ML(k.r.nowP)} million L`, `today · ${k.pctNow}% of its share`, switched);
+  if (switched) h += col(330, kw.monPlan, kw.winPlan, nm("paddy", "maize", axo.m / 100), axo.w >= 100 ? S.alt : axo.w <= 0 ? "wheat" : "winter", `${ML(kw.r.planP)} million L`, `with the switch · ${kw.pctPlan}%`, false);
+  else h += `<text x="${360}" y="${sy + (now - safe) * mlPx / 2}" class="t" style="fill:${RED};font-weight:800">${ML(k.r.nowP - k.r.safe)} million L a year</text><text x="${360}" y="${sy + (now - safe) * mlPx / 2 + 19}" class="t" style="fill:${RED}">beyond its share</text>`;
+
+  // ---- 3. the money: a Minard band. Its width is rupees a year. Today's income is the band; the switch tears a part out;
+  //      the levers rise from the state's line below and plug the tear. The free power the state already pays runs to the pump.
+  const { BX0, BX1, BY, SL } = L, T = k.today, MK = Math.min(L.MK, 262 / (T / 1e5)), H = T / 1e5 * MK, yb = v => BY + v / 1e5 * MK, wpx = v => v / 1e5 * MK;
+  h += `<text x="${BX0}" y="${BY - 84}" class="cap">The money · a year · band width = rupees (1 lakh = ${MK} px)</text>`;
+  { const lx = BX0, ly = BY - 62; const sw = (x, f, dash, t) => `<rect x="${x}" y="${ly - 11}" width="22" height="13" fill="${f}" stroke="${dash ? INKC : GOLD2}" stroke-width="${dash ? 1.2 : .8}" ${dash ? 'stroke-dasharray="4 3"' : ""}/><text x="${x + 28}" y="${ly}" class="sm">${t}</text>`;
+    h += sw(lx, GOLD, 0, "paid today") + sw(lx + 112, "url(#hatG)", 0, "a change the state could make") + sw(lx + 350, "url(#hatI)", 1, "what the farm loses"); }
+  h += `<rect x="${BX0}" y="${BY}" width="${BX1 - BX0}" height="${H}" fill="url(#hatI)" stroke="${INKC}" stroke-width="1.6" stroke-dasharray="${switched ? "8 5" : "0"}"/>`;
+  const add = [[ST.sw, switched ? k.amt.crops - T : 0], [ST.A, k.amt.A], [ST.C, k.amt.C], [ST.D, k.amt.D], [ST.B, k.amt.B]];
+  const pts = [[BX0, T]]; let cur = T;
+  for (const [x, a] of add) { pts.push([x - 30, cur]); cur += a; pts.push([x + 30, cur]); }
+  pts.push([BX1, cur]);
+  let d = `M ${BX0} ${BY} L ${BX1} ${BY} L ${BX1} ${yb(pts[pts.length - 1][1])}`;
+  for (let i = pts.length - 2; i >= 0; i--) { const [xa, va] = pts[i + 1], [xb, vb] = pts[i];
+    if (Math.abs(va - vb) < 1) d += ` L ${xb} ${yb(vb)}`; else { const xm = (xa + xb) / 2; d += ` C ${xm} ${yb(va)} ${xm} ${yb(vb)} ${xb} ${yb(vb)}`; } }
+  h += `<path d="${d} Z" fill="${GOLD}"/>`;
+  // the state's line, below the band: every lever rises from it
+  h += `<line x1="${BX0}" y1="${SL}" x2="${BX1}" y2="${SL}" stroke="${INKC}" stroke-width="2.4"/>`;
+  h += `<text x="${BX0}" y="${SL - 10}" class="cap">The state</text>`;
+  const HOLD = { A: ["Union government", "buys at the support price"], C: ["Punjab Agriculture Dept", "maize incentive"],
+                 D: ["Punjab power utility", "the power saved, as cash"], B: ["no one, yet", "paid per 1,000 L saved"] };
+  let acc = switched ? k.amt.crops : T;
+  for (const [key, fill] of [["A", "url(#hatG)"], ["C", GOLD], ["D", "url(#hatG)"], ["B", "url(#hatB)"]]) {
+    const a = k.amt[key], x = ST[key]; if (a < 1) { if (key !== "B" && switched) h += `<circle cx="${x - 30}" cy="${SL}" r="4" fill="${PAP}" stroke="${INKC}" stroke-width="1.4"/>`; continue; }
+    const w = wpx(a), tx = x - 30, ya = yb(acc), yb2 = yb(acc + a);
+    h += `<rect x="${tx}" y="${ya}" width="${Math.max(w, 2)}" height="${SL - ya}" fill="${fill}" stroke="${GOLD2}" stroke-width=".8"/>`;   // the ribbon, rising
+    h += `<path d="M ${x + 30} ${ya} L ${BX1} ${ya} L ${BX1} ${yb2} L ${x + 30} ${yb2} C ${x} ${yb2} ${x} ${ya} ${x - 30} ${ya} Z" fill="${fill}" stroke="${GOLD2}" stroke-width=".8"/>`;
+    const lx = tx + Math.max(w, 2) + 8, ly = Math.max(yb(T) + 26, (yb(T) + SL) / 2 - 4);
+    if (key !== "B" || k.amt.B > 1) h += `<text x="${lx}" y="${ly}" class="tb">${key} · +${rs(a)}</text><text x="${lx}" y="${ly + 17}" class="sm" style="fill:${INKC};font-weight:700">${HOLD[key][0]}</text><text x="${lx}" y="${ly + 32}" class="sm">${HOLD[key][1]}</text>`;
+    acc += a;
+  }
+  // free power: what the state pays today to pump this farm's water. After the switch less is pumped, so less is paid;
+  // with D the saving goes to the farm as cash, and the farm pays for the power it still uses.
+  { const pump = kw.r.planP * POWER_RS_PER_M3, saving = kw.r.nowP * POWER_RS_PER_M3 - pump, todayP = k.r.nowP * POWER_RS_PER_M3;
+    const toPump = isToday ? todayP : pump, wP = Math.max(wpx(toPump), 2), xs = ST.D - 30, pumpX = isToday ? 150 : 330;
+    const fill = S.D && switched ? "url(#hatI)" : GOLD;
+    h += `<path d="M ${xs + wP / 2} ${SL} L ${xs + wP / 2} ${L.bus} L ${L.chan} ${L.bus} L ${L.chan} ${L.pipeY} L ${pumpX} ${L.pipeY} L ${pumpX} ${L.y0 - 6}" fill="none" stroke="${fill === GOLD ? GOLD : INKC}" stroke-width="${wP}" stroke-linejoin="miter" ${fill === GOLD ? "" : 'stroke-dasharray="6 3"'}/>`;
+    h += `<circle cx="${xs}" cy="${SL}" r="5" fill="${INKC}"/>`;
+    const tl = isToday ? [`Free power · ${rs(todayP)} a year`, `the state pays to pump this farm's water (₹${POWER_RS_PER_M3} per 1,000 L)`]
+      : S.D ? [`The farm's power bill · ${rs(pump)}`, `paid from the cash, for the water it still pumps`]
+      : [`Free power · ${rs(pump)} a year`, `less pumped, so the state saves ${rs(saving)}`];
+    h += `<text x="${L.chan + 20}" y="${L.bus + wP / 2 + 22}" class="tb">${tl[0]}</text><text x="${L.chan + 20}" y="${L.bus + wP / 2 + 39}" class="sm">${tl[1]}</text>`;
+    if (switched && !S.D && saving > 1) {   // the saving, kept by the state: a dashed stub where D would rise
+      h += `<rect x="${xs}" y="${SL - 46}" width="${wpx(saving)}" height="46" fill="none" stroke="${GOLD2}" stroke-width="1.2" stroke-dasharray="5 3"/>`;
+      h += `<text x="${xs + wpx(saving) + 8}" y="${SL - 30}" class="sm" style="fill:${INKC};font-weight:700">${rs(saving)} saved</text><text x="${xs + wpx(saving) + 8}" y="${SL - 15}" class="sm">kept by the state</text>`;
+    }
+  }
+  // labels on the band
+  h += `<text x="${BX0}" y="${BY - 12}" class="tb">Today · ${rs(T)}</text>`;
+  h += `<text x="${BX0 + 8}" y="${BY + 26}" class="t" style="font-weight:700">${switched ? "crops" : "paddy and wheat, bought by the state at the support price"}</text>`;
+  if (switched) {
+    h += `<text x="${ST.sw + 40}" y="${yb(k.amt.crops) - 10}" class="t" style="font-weight:700">the switch: −${rs(T - k.amt.crops)}</text>`;
+    const miss = Math.max(0, T - k.paid), ym = yb(k.paid);
+    if (miss > 1) {
+      h += `<line x1="${BX1 + 14}" y1="${ym}" x2="${BX1 + 14}" y2="${BY + H}" stroke="${INKC}" stroke-width="1.6"/><line x1="${BX1 + 8}" y1="${ym}" x2="${BX1 + 20}" y2="${ym}" stroke="${INKC}" stroke-width="1.6"/><line x1="${BX1 + 8}" y1="${BY + H}" x2="${BX1 + 20}" y2="${BY + H}" stroke="${INKC}" stroke-width="1.6"/>`;
+      const my = (ym + BY + H) / 2;
+      h += `<text x="${BX1 + 28}" y="${my - 16}" class="cap">Still missing</text><text x="${BX1 + 28}" y="${my + 18}" class="big">${rs(miss)}</text>`;
+      if (showGap) h += `<text x="${BX1 + 28}" y="${my + 40}" class="t">${r1(k.open)} per 1,000 L saved</text>`;
+    } else h += `<text x="${BX1 + 28}" y="${BY + H / 2}" class="tb">No worse off</text>`;
+    h += `<text x="${BX1 + 28}" y="${BY + 16}" class="sm">paid: ${rs(k.paid)}</text>`;
+    if (k.stateCost > 1) h += `<text x="${BX1 + 28}" y="${SL + 4}" class="sm" style="fill:${INKC};font-weight:700">${rs(k.stateCost)} a year</text><text x="${BX1 + 28}" y="${SL + 20}" class="sm">from the state, beyond</text><text x="${BX1 + 28}" y="${SL + 35}" class="sm">today's free power</text><text x="${BX1 + 28}" y="${SL + 50}" class="sm">(A's cost not counted)</text>`;
+  } else h += `<text x="${BX1 + 28}" y="${BY + H / 2 + 10}" class="big">${rs(T)}</text>`;
+
+  // ---- the ruler: per 1,000 litres saved (the range Krishna chose)
+  if (switched && showGap) {
+    const RX0 = 900, RX1 = 1700, RY = 948, MAX = Math.max(28, Math.ceil((k.needMkt + 2) / 5) * 5), X = v => RX0 + Math.min(v, MAX) / MAX * (RX1 - RX0);
+    h += `<text x="${RX0}" y="${RY - 42}" class="cap">For every 1,000 litres not pumped</text>`;
+    h += `<rect x="${X(IGIDR)}" y="${RY - 22}" width="${X(Math.max(k.need, IGIDR)) - X(IGIDR)}" height="18" fill="url(#hatI)" stroke="${INKC}" stroke-width="1.4"/>`;
+    if (S.A && k.needMkt > k.need + 0.05) h += `<rect x="${X(k.need)}" y="${RY - 22}" width="${X(k.needMkt) - X(k.need)}" height="18" fill="none" stroke="rgba(52,27,20,.62)" stroke-width="1.2" stroke-dasharray="5 4"/>`;
+    let x = 0; for (const [v, f] of [[k.c, GOLD], [k.d, "url(#hatG)"], [k.bb, "url(#hatB)"]]) { if (v > 0.01) h += `<rect x="${X(x)}" y="${RY + 2}" width="${X(x + v) - X(x)}" height="18" fill="${f}" stroke="${GOLD2}" stroke-width=".8"/>`; x += v; }
+    h += `<line x1="${RX0}" y1="${RY + 28}" x2="${RX1}" y2="${RY + 28}" stroke="rgba(52,27,20,.35)"/>`;
+    for (let v = 0; v <= MAX; v += 5) h += `<text x="${X(v)}" y="${RY + 44}" text-anchor="middle" class="sm">₹${v}</text>`;
+    h += `<text x="${X(IGIDR) - 6}" y="${RY - 8}" class="sm" text-anchor="end"><tspan style="font-weight:800;fill:${INKC}">${r1(IGIDR)}</tspan> IGIDR, on profit</text>`;
+    h += `<text x="${X(Math.max(k.need, IGIDR, k.needMkt)) + 8}" y="${RY - 8}" class="sm"><tspan style="font-weight:800;fill:${INKC}">${r1(k.need)}</tspan> this farm, gross${S.A && k.needMkt > k.need + .05 ? ` (${r1(k.needMkt)} without A)` : ""}</text>`;
+    h += `<text x="${X(Math.max(x, 0)) + 8}" y="${RY + 16}" class="sm"><tspan style="font-weight:800;fill:${INKC}">${r1(x)}</tspan> paid by the state</text>`;
+  }
+  return h;
+}
+
+// ---------- render ----------
+const $ = id => document.getElementById(id);
+axo.cv = $("axo");
+function render() {
+  const k = compute(), st = STEPS[step], ex = st.id === "try";
+  document.body.classList.toggle("explore", ex);
+  // the farm line: red only for the overdraft
+  const isToday = st.id === "today", pct = isToday ? k.pctNow : k.pctPlan;
+  $("farm").innerHTML = `A <b>${S.acres}-acre farm in ${k.b[0]}</b> (${k.b[1]}), one of 11 blocks in Sangrur and Barnala. `
+    + (isToday ? `It pumps <span class="red">${k.pctNow}%</span> of its share of groundwater.` : `It pumps <span class="${k.within ? "" : "red"}"><b>${pct}%</b></span> of its share, down from <span class="red">${k.pctNow}%</span>.`);
+  // the block: plants switch one by one towards the target
+  axo.tm = Math.round(S.m * 100); axo.tw = Math.round(S.w * 100);
+  $("axoLab").innerHTML = `<div class="caps" style="font-size:calc(13 * var(--u))">The farm · each plant is 1% of it</div>`;
+  $("dg").innerHTML = svgDiagrams(k);
+  if (!ex) {
+    const c = st.cap(k);
+    $("cap").innerHTML = `<div class="kick caps">${c.kick}</div><h2>${c.h}</h2><p>${c.p}</p>` + (c.who ? `<div class="who"><span class="caps">Held by</span>${c.who}</div>` : "");
+    $("src").textContent = c.src;
+  } else { $("cap").innerHTML = `<div class="kick caps">Try it</div><h2>Every lever, any block</h2><p>Move the crops and pull the levers in the drawer.</p>`; $("src").textContent = "Gross income; the 15% market gap is assumed; C and D are press figures."; }
+  $("steps").innerHTML = STEPS.map((s, i) => `<button data-i="${i}" class="${i === step ? "on" : i < step ? "done" : ""}"><span class="n">${i + 1}</span>${s.tab}</button>`).join("");
+  $("steps").querySelectorAll("button").forEach(b => b.onclick = () => go(+b.dataset.i));
+  syncCtl(); renderNums(k);
+}
+function tick() {
+  const now = performance.now(), dt = Math.min(200, now - (axo.t || now)), v = dt * 100 / 1800; axo.t = now;
+  const near = (x, t) => x + Math.sign(t - x) * Math.min(Math.abs(t - x), v);
+  axo.m = near(axo.m, axo.tm); axo.w = near(axo.w, axo.tw);
+  const key = `${Math.round(axo.m)}|${Math.round(axo.w)}|${S.alt}`;
+  if (key !== axo.key) { axo.key = key; drawAxo(Math.round(axo.m), Math.round(axo.w)); $("dg").innerHTML = svgDiagrams(compute()); }
+  requestAnimationFrame(tick);
+}
+function go(i) {
+  i = Math.max(0, Math.min(STEPS.length - 1, i)); step = i;
+  if (STEPS[i].set) Object.assign(S, BASE, STEPS[i].set);
+  history.replaceState(null, "", "?step=" + STEPS[i].id); render();
+}
+
+// ---------- Try it ----------
+$("cBlock").innerHTML = BLOCKS.map((b, i) => `<option value="${i}">${b[0]} (${Math.round(stageNow(b))}%)</option>`).join("");
+function syncCtl() {
+  $("cBlock").value = S.block; $("cAc").value = S.acres; $("oAc").textContent = S.acres + (S.acres === 1 ? " acre" : " acres");
+  $("cM").value = S.m * 100; $("oM").textContent = Math.round(S.m * 100) + "%"; $("cW").value = S.w * 100; $("oW").textContent = Math.round(S.w * 100) + "%";
+  $("cAlt").value = S.alt; $("cA").checked = S.A; $("cG").value = S.gap * 100; $("oG").textContent = S.A ? "not used" : Math.round(S.gap * 100) + "%";
+  $("cC").checked = S.C; $("cD").checked = S.D; $("cB").value = S.B; $("oB").textContent = "₹" + S.B;
+}
+const ctl = { cBlock: v => S.block = +v, cAc: v => S.acres = +v, cM: v => S.m = v / 100, cW: v => S.w = v / 100, cAlt: v => S.alt = v, cG: v => S.gap = v / 100, cB: v => S.B = +v };
+for (const id in ctl) $(id).addEventListener("input", e => { ctl[id](e.target.value); render(); });
+["cA", "cC", "cD"].forEach(id => $(id).addEventListener("input", e => { S[id[1]] = e.target.checked; render(); }));
+$("ctlBack").onclick = () => go(STEPS.length - 2);
+
+// ---------- the numbers ----------
+function renderNums(k) {
+  const r = k.r, L = m3 => ML(m3) + " million L";
+  $("nums").innerHTML = `<button class="close" onclick="document.getElementById('nums').classList.remove('on')">Close (N)</button>
+  <h3>The farm's year</h3>
+  <table><tr><th></th><th>Today</th><th>With these changes</th></tr>
+  <tr><td>Share of its safe limit pumped</td><td>${k.pctNow}%</td><td>${k.pctPlan}%</td></tr>
+  <tr><td>Groundwater pumped a year</td><td>${L(r.nowP)}</td><td>${L(r.planP)}</td></tr>
+  <tr><td>Crop income (gross), new crops at market</td><td>${rs(r.incNow)}</td><td>${rs(k.amt.crops)}</td></tr>
+  <tr><td>A · bought at the support price instead</td><td></td><td>${rs(k.amt.A)}</td></tr>
+  <tr><td>C · maize incentive</td><td>₹0</td><td>${rs(k.amt.C)}</td></tr>
+  <tr><td>D · free power as cash, less the power bill</td><td>—</td><td>${rs(k.amt.D)}</td></tr>
+  <tr><td>B · payment for water not pumped</td><td>₹0</td><td>${rs(k.amt.B)}</td></tr>
+  <tr><td><b>Income compared with today</b></td><td></td><td><b>${rs(k.income)}</b></td></tr>
+  <tr><td>Cost to the state beyond today's free power (A not counted)</td><td></td><td>${rs(k.stateCost)}</td></tr></table>
+  <h3>Paid or offered for saving water, per 1,000 L</h3>
+  <table><tr><td>Paani Bachao Paisa Kamao, 2018 pilot <span class="tag">ESTIMATE</span></td><td>₹1.5</td></tr>
+  <tr><td>Punjab's maize incentive, at the benchmark farm <span class="tag">PRESS</span></td><td>₹3.8</td></tr>
+  <tr><td>The same, on this farm's litres saved (C)</td><td>${r1(k.c)}</td></tr>
+  <tr><td>What free power costs the state, per 1,000 L pumped (D) <span class="tag">PRESS</span></td><td>₹4.2</td></tr></table>
+  <h3>Estimates of what's needed, per 1,000 L</h3>
+  <table><tr><td>IGIDR, Gupta &amp; Mitra 2025, WP-2025-002, p. 19: ₹35,000/ha to move 30% of paddy, on profit</td><td>₹7.7</td></tr>
+  <tr><td>This farm, gross: without A / with A</td><td>${r1(k.needMkt)} / ${r1(compute({ ...S, A: true }).need)}</td></tr></table>
+  <h3>Measured, estimated, assumed</h3>
+  <ul><li>Measured: the block's safe limit and pumping (CGWB 2025–26 via INGRES); support prices (PIB); district yields (DES, 5-year mean).</li>
+  <li>Estimated: irrigation by crop (field studies; mustard and gram from PAU counts and trials).</li>
+  <li>Assumed: the farm takes its block's share of water by area; the market sits 15% below the support price; paddy from milled rice at 67%.</li>
+  <li>Press only, to verify: C (Punjab's maize notice), D (PSERC tariff order).</li>
+  <li>Not yet in: costs (gross income, so the need is about 1.8× too high), the loan, a bad year, lower recharge, A's cost to the state.</li></ul>
+  <p>Sources: Data_Verification/04_income; Review3_Propose/MONEY_FIGURES_CHECK_2026-11-30.md; CRIT_WEEK/FACT_SHEET.md. <a href="index.html">The full Prover</a> · <a href="gap.html">pass 1</a>.</p>`;
+}
+$("numsBtn").onclick = () => $("nums").classList.toggle("on");
+
+// ---------- keys and clicks ----------
+addEventListener("keydown", e => {
+  if (e.target.closest?.("#ctl") && !["PageDown", "PageUp"].includes(e.key)) return;
+  if (e.key === "n" || e.key === "N") { $("nums").classList.toggle("on"); return; }
+  if (e.key === "Escape") { $("nums").classList.remove("on"); return; }
+  if (/^[1-7]$/.test(e.key)) { go(+e.key - 1); return; }
+  if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(step + 1); }
+  if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(step - 1); }
+});
+addEventListener("click", e => { if (e.button === 0 && !e.composedPath().some(el => el.matches && el.matches("button, input, select, label, #nums, #ctl"))) go(step + 1); });
+addEventListener("contextmenu", e => { if (e.composedPath().some(el => el.matches && el.matches("input, select, #ctl"))) return; e.preventDefault(); go(step - 1); });
+addEventListener("resize", () => { axo.key = ""; });
+{ const q = new URLSearchParams(location.search).get("step"); const i = STEPS.findIndex(s => s.id === q); go(i < 0 ? 0 : i); axo.m = axo.tm; axo.w = axo.tw; }
+requestAnimationFrame(tick);
+window.GAP = { compute, S, go };
+</script>
+</body>
+</html>

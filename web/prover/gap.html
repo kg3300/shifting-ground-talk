@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prover part 3 · the gap (pass 1)</title>
+<link rel="stylesheet" href="../fonts/inter.css">
+<!-- Prover part 3, rework pass 1 (8 Dec 2026), Claude's pass at Krishna's request, for Krishna to judge and redesign.
+     Krishna's calls (4 Dec): the gap bar first; the map's grammar (step tabs, caption box, presenter keys) on a white ground;
+     "needed" is a range, IGIDR's ₹7.7 (on profit) to this farm's own figure (gross), each end labelled with its basis.
+     The model is the Prover's own (index.html farmYear), copied unchanged; data.js and money.js are shared. index.html is untouched.
+     References: Review2_Prototype/notes/prover_gap_pass1_references_2026-12-08.md.
+     Layout units: px of a 1920 x 1080 screen, scaled (as index.html). Keys: → ← Page Down/Up Space step; 1–6 jump; N the numbers. -->
+<style>
+  :root { --ink:#000; --grey:#6b6b6b; --pale:#e9e9e9; --gold:#C8961E; --red:rgb(172,42,34);
+          --u: min(calc(100vw / 1920), calc(100vh / 1080)); --oy: calc((100vh - 1080 * var(--u)) / 2); --ox: calc((100vw - 1920 * var(--u)) / 2); }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:#fff; color:var(--ink); overflow:hidden;
+               font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; font-feature-settings:"tnum" 1; }
+  #frame { position:absolute; left:var(--ox); top:var(--oy); width:calc(1920 * var(--u)); height:calc(1080 * var(--u)); }
+  .abs { position:absolute; }
+  .U { font-size:calc(16 * var(--u)); }
+  /* corner crosshairs (the Modes of Representation template) */
+  .cross { position:absolute; width:calc(18 * var(--u)); height:calc(18 * var(--u)); }
+  .cross::before, .cross::after { content:""; position:absolute; background:#9a9a9a; }
+  .cross::before { left:calc(8.5 * var(--u)); top:0; width:1px; height:100%; } .cross::after { top:calc(8.5 * var(--u)); left:0; height:1px; width:100%; }
+
+  /* step tabs: the map's #stepnav, scaled */
+  #stepnav { left:calc(40 * var(--u)); top:calc(36 * var(--u)); display:flex; gap:calc(3 * var(--u)); align-items:stretch; }
+  #stepnav .grp { background:rgba(0,0,0,.86); padding:calc(10 * var(--u)) calc(12 * var(--u)) calc(11 * var(--u)); }
+  #stepnav .gk { color:rgba(255,255,255,.6); font-weight:700; font-size:calc(12 * var(--u)); letter-spacing:.16em; text-transform:uppercase; margin-bottom:calc(7 * var(--u)); }
+  #stepnav .gi { display:flex; gap:calc(5 * var(--u)); }
+  #stepnav button { font:600 calc(16 * var(--u)) Inter, sans-serif; color:rgba(255,255,255,.75); background:none; border:1px solid rgba(255,255,255,.3);
+                    padding:calc(8 * var(--u)) calc(14 * var(--u)); cursor:pointer; white-space:nowrap; }
+  #stepnav button:hover { color:#fff; border-color:#fff; }
+  #stepnav button.on { background:#fff; color:#000; border-color:#fff; }
+  #stepnav button.done { color:#fff; }
+  #stepnav .hint { align-self:flex-end; color:var(--grey); font-size:calc(13 * var(--u)); padding:0 0 calc(4 * var(--u)) calc(12 * var(--u)); }
+
+  /* title and the farm */
+  #title { left:calc(40 * var(--u)); top:calc(138 * var(--u)); font-weight:800; font-style:italic; font-size:calc(46 * var(--u)); line-height:1.05; letter-spacing:-.01em; }
+  #farm { left:calc(40 * var(--u)); top:calc(202 * var(--u)); width:calc(1700 * var(--u)); font-size:calc(22 * var(--u)); line-height:1.4; }
+  #farm .red { color:var(--red); font-weight:700; } #farm b { font-weight:700; }
+
+  /* the figure: one rupee scale, two lanes */
+  #fig { left:calc(60 * var(--u)); top:calc(270 * var(--u)); width:calc(1800 * var(--u)); height:calc(400 * var(--u)); }
+  .axt { position:absolute; left:0; top:0; font-weight:700; font-size:calc(14 * var(--u)); letter-spacing:.14em; text-transform:uppercase; color:var(--grey); }
+  .lane { position:absolute; left:0; right:0; }
+  .lane .lt { position:absolute; left:0; top:calc(-27 * var(--u)); z-index:2; background:#fff; padding-right:calc(10 * var(--u)); font-weight:700; font-size:calc(15 * var(--u)); letter-spacing:.14em; text-transform:uppercase; }
+  .lane .lt i { font-style:normal; font-weight:400; letter-spacing:0; text-transform:none; color:var(--grey); margin-left:calc(10 * var(--u)); font-size:calc(15 * var(--u)); }
+  #need { top:calc(64 * var(--u)); height:calc(70 * var(--u)); }
+  #offer { top:calc(236 * var(--u)); height:calc(70 * var(--u)); }
+  .base { position:absolute; left:0; right:0; bottom:0; border-bottom:1px solid #000; }
+  .seg { position:absolute; top:0; bottom:0; transition:left .7s cubic-bezier(.3,.7,.2,1), width .7s cubic-bezier(.3,.7,.2,1), opacity .5s; }
+  #band { background:repeating-linear-gradient(135deg, #cfcfcf 0 calc(2 * var(--u)), #f2f2f2 calc(2 * var(--u)) calc(9 * var(--u))); border:calc(2 * var(--u)) solid #000; }
+  #ghost { border:calc(2 * var(--u)) dashed #444; border-left:none; }
+  .seg.c { background:var(--gold); }
+  .seg.d { background:repeating-linear-gradient(135deg, var(--gold) 0 calc(3 * var(--u)), #fff calc(3 * var(--u)) calc(9 * var(--u))); border:calc(2 * var(--u)) solid var(--gold); }
+  .seg.b { background:repeating-linear-gradient(45deg, #8a6612 0 calc(3 * var(--u)), #fff calc(3 * var(--u)) calc(9 * var(--u))); border:calc(2 * var(--u)) solid #8a6612; }
+  .seg .in { position:absolute; left:calc(10 * var(--u)); top:50%; transform:translateY(-50%); font-weight:800; font-size:calc(20 * var(--u)); white-space:nowrap; }
+  .seg.c .in { color:#000; } .seg.d .in, .seg.b .in { background:#fff; padding:0 calc(5 * var(--u)); }
+  #open { border:calc(2.5 * var(--u)) dashed #000; background:#fff; display:flex; align-items:center; justify-content:center; gap:calc(14 * var(--u)); overflow:hidden; }
+  #open .n { font-weight:800; font-size:calc(46 * var(--u)); letter-spacing:-.02em; }
+  #open .w { font-size:calc(17 * var(--u)); line-height:1.2; max-width:calc(190 * var(--u)); }
+  /* labels under the lanes, pinned to their marks */
+  .lab { position:absolute; z-index:2; background:#fff; font-size:calc(16 * var(--u)); line-height:1.3; transition:left .7s cubic-bezier(.3,.7,.2,1), opacity .5s; white-space:nowrap; }
+  .lab b { font-weight:800; font-size:calc(20 * var(--u)); }
+  .lab .g { color:var(--grey); }
+  .lab.r { transform:translateX(-100%); text-align:right; }
+  .lab::before { content:""; position:absolute; top:calc(-12 * var(--u)); height:calc(10 * var(--u)); border-left:1px solid #000; }
+  .lab.l::before { left:0; } .lab.r::before { right:0; }
+  #lab77 { top:calc(144 * var(--u)); } #labTop { top:calc(144 * var(--u)); }
+  #rule77 { position:absolute; top:calc(64 * var(--u)); height:calc(242 * var(--u)); z-index:0; border-left:calc(1.5 * var(--u)) dashed #000; transition:left .7s; }
+  #offerLabs { position:absolute; left:0; right:0; top:calc(304 * var(--u)); }
+  #offerLabs .lab { top:calc(12 * var(--u)); }
+  #ticks { position:absolute; left:0; right:0; top:calc(370 * var(--u)); height:calc(20 * var(--u)); border-top:1px solid #bbb; }
+  #ticks span { position:absolute; top:calc(6 * var(--u)); transform:translateX(-50%); font-size:calc(14 * var(--u)); color:var(--grey); }
+  #ticks span::before { content:""; position:absolute; left:50%; top:calc(-11 * var(--u)); height:calc(5 * var(--u)); border-left:1px solid #bbb; }
+
+  /* the caption: the map's #cap, scaled */
+  #cap { left:calc(40 * var(--u)); bottom:calc(36 * var(--u)); width:calc(760 * var(--u)); background:rgba(0,0,0,.86); color:#fff; padding:calc(20 * var(--u)) calc(24 * var(--u)) calc(18 * var(--u)); }
+  #cap .kicker { color:rgb(240,70,64); font-size:calc(13 * var(--u)); font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+  #cap h2 { font-size:calc(32 * var(--u)); line-height:1.08; font-weight:800; font-style:italic; margin:calc(7 * var(--u)) 0 calc(10 * var(--u)); }
+  #cap p { font-size:calc(19 * var(--u)); line-height:1.42; margin:0; color:rgba(255,255,255,.92); }
+  #cap p b { color:#fff; }
+  #cap .who { margin-top:calc(10 * var(--u)); font-size:calc(15 * var(--u)); color:rgba(255,255,255,.8); }
+  #cap .who span { font-weight:700; letter-spacing:.14em; text-transform:uppercase; font-size:calc(12 * var(--u)); color:rgba(255,255,255,.55); margin-right:calc(8 * var(--u)); }
+  #cap .src { font-size:calc(13 * var(--u)); line-height:1.4; color:rgba(255,255,255,.55); margin-top:calc(12 * var(--u)); border-top:1px solid rgba(255,255,255,.18); padding-top:calc(8 * var(--u)); }
+  #cap .nav { display:flex; gap:calc(8 * var(--u)); margin-top:calc(14 * var(--u)); }
+  #cap .nav button { font:700 calc(14 * var(--u)) Inter, sans-serif; letter-spacing:.08em; text-transform:uppercase; padding:calc(10 * var(--u)) calc(18 * var(--u)); cursor:pointer; border:1px solid #fff; background:none; color:#fff; }
+  #cap .nav .next { background:#fff; color:#000; margin-left:auto; }
+  #cap .nav button[disabled] { opacity:.25; cursor:default; }
+  .tag { display:inline-block; font-size:calc(11 * var(--u)); font-weight:700; letter-spacing:.08em; border:1px solid currentColor; padding:0 calc(4 * var(--u)); margin-left:calc(6 * var(--u)); vertical-align:middle; opacity:.8; }
+
+  /* the farm's year, small, right */
+  #ledger { right:calc(60 * var(--u)); bottom:calc(36 * var(--u)); width:calc(900 * var(--u)); }
+  #ledger .row { display:flex; justify-content:space-between; align-items:baseline; border-top:1px solid #000; padding:calc(9 * var(--u)) 0; font-size:calc(18 * var(--u)); }
+  #ledger .row b { font-weight:800; font-size:calc(26 * var(--u)); }
+  #ledger .row small { color:var(--grey); font-size:calc(14 * var(--u)); display:block; margin-top:calc(2 * var(--u)); }
+  #numsBtn { font:700 calc(13 * var(--u)) Inter, sans-serif; letter-spacing:.1em; text-transform:uppercase; background:#fff; border:1px solid #000; padding:calc(7 * var(--u)) calc(12 * var(--u)); cursor:pointer; margin-top:calc(8 * var(--u)); float:right; }
+
+  /* Try it: the controls, in the caption's place (the map's Explore) */
+  #ctl { left:calc(40 * var(--u)); bottom:calc(36 * var(--u)); width:calc(900 * var(--u)); background:rgba(0,0,0,.86); color:#fff; padding:calc(16 * var(--u)) calc(22 * var(--u));
+         display:none; grid-template-columns:1fr 1fr; column-gap:calc(30 * var(--u)); row-gap:calc(4 * var(--u)); font-size:calc(15 * var(--u)); }
+  body.explore #ctl { display:grid; } body.explore #cap { display:none; }
+  #ctl .k { grid-column:1 / 3; color:rgb(240,70,64); font-weight:700; letter-spacing:.16em; text-transform:uppercase; font-size:calc(13 * var(--u)); margin-bottom:calc(4 * var(--u)); display:flex; justify-content:space-between; }
+  #ctl .k button { font:inherit; color:#fff; background:none; border:1px solid #fff; padding:0 calc(8 * var(--u)); cursor:pointer; letter-spacing:.08em; }
+  #ctl label { display:grid; grid-template-columns:1fr auto; align-items:center; gap:calc(2 * var(--u)) calc(10 * var(--u)); padding:calc(4 * var(--u)) 0; }
+  #ctl label output, #ctl label b { font-weight:700; }
+  #ctl input[type=range] { grid-column:1 / 3; width:100%; accent-color:#fff; margin:0; }
+  #ctl select { font:inherit; background:#111; color:#fff; border:1px solid #555; }
+  #ctl input[type=checkbox] { accent-color:#fff; width:calc(18 * var(--u)); height:calc(18 * var(--u)); }
+
+  /* the numbers: a white panel from the right (the old data panel) */
+  #nums { position:fixed; right:0; top:0; height:100vh; width:calc(720 * var(--u)); background:#fff; border-left:1.5px solid #000; transform:translateX(102%);
+          transition:transform .45s cubic-bezier(.2,.7,.2,1); overflow-y:auto; padding:calc(30 * var(--u)) calc(36 * var(--u)) calc(60 * var(--u)); z-index:5; font-size:calc(15 * var(--u)); line-height:1.45; }
+  #nums.on { transform:none; }
+  #nums h3 { font-size:calc(14 * var(--u)); letter-spacing:.12em; text-transform:uppercase; color:var(--red); margin:calc(26 * var(--u)) 0 calc(8 * var(--u)); }
+  #nums h3:first-of-type { margin-top:0; }
+  #nums .close { position:absolute; right:calc(24 * var(--u)); top:calc(22 * var(--u)); font:inherit; background:none; border:none; cursor:pointer; text-decoration:underline; }
+  #nums table { width:100%; border-collapse:collapse; } #nums td, #nums th { padding:calc(5 * var(--u)) 0; border-bottom:1px solid var(--pale); text-align:right; }
+  #nums td:first-child, #nums th:first-child { text-align:left; } #nums th { color:var(--grey); font-size:calc(12 * var(--u)); letter-spacing:.08em; text-transform:uppercase; }
+  #nums p, #nums li { margin:0 0 calc(6 * var(--u)); }
+  #nums a { color:#000; }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div class="cross" style="left:calc(12 * var(--u));top:calc(12 * var(--u))"></div><div class="cross" style="right:calc(12 * var(--u));top:calc(12 * var(--u))"></div>
+  <div class="cross" style="left:calc(12 * var(--u));bottom:calc(12 * var(--u))"></div><div class="cross" style="right:calc(12 * var(--u));bottom:calc(12 * var(--u))"></div>
+
+  <nav id="stepnav" class="abs"></nav>
+  <div id="title" class="abs">What would the system have to change?</div>
+  <div id="farm" class="abs"></div>
+
+  <div id="fig" class="abs">
+    <div class="axt">Rupees for every 1,000 litres of groundwater not pumped</div>
+    <div class="lane" id="need"><div class="lt">What it would take <i>to leave the farm no worse off than today</i></div>
+      <div class="seg" id="ghost"></div><div class="seg" id="band"></div><div class="base"></div></div>
+    <div class="lab l" id="lab77"></div><div class="lab r" id="labTop"></div>
+    <div id="rule77"></div>
+    <div class="lane" id="offer"><div class="lt">What the state pays the farm for it <i>solid: on offer today · hatched: a change the state could make</i></div>
+      <div class="seg c" id="sC"><span class="in"></span></div><div class="seg d" id="sD"><span class="in"></span></div><div class="seg b" id="sB"><span class="in"></span></div>
+      <div class="seg" id="open"><span class="n"></span><span class="w"></span></div><div class="base"></div></div>
+    <div id="offerLabs"></div>
+    <div id="ticks"></div>
+  </div>
+
+  <div id="cap" class="abs"></div>
+  <div id="ctl" class="abs">
+    <div class="k"><span>Try it · every lever</span><button id="ctlBack">Back to the steps</button></div>
+    <label>Block <select id="cBlock"></select></label>
+    <label>Farm size <output id="oAc"></output><input id="cAc" type="range" min="1" max="25" step="1"></label>
+    <label>Monsoon: paddy → maize <output id="oM"></output><input id="cM" type="range" min="0" max="100" step="10"></label>
+    <label>Winter: wheat → <select id="cAlt"><option value="mustard">mustard</option><option value="gram">gram</option></select> <output id="oW"></output><input id="cW" type="range" min="0" max="100" step="10"></label>
+    <label>A · the state buys the new crops at the support price <input id="cA" type="checkbox"></label>
+    <label>Without A, market below the support price by<span class="tag">ASSUMED</span> <output id="oG"></output><input id="cG" type="range" min="0" max="50" step="5"></label>
+    <label>C · Punjab's maize incentive<span class="tag">PRESS</span> <input id="cC" type="checkbox"></label>
+    <label>D · free power paid as cash<span class="tag">PRESS</span> <input id="cD" type="checkbox"></label>
+    <label style="grid-column:1 / 3">B · a payment for each 1,000 litres not pumped <output id="oB"></output><input id="cB" type="range" min="0" max="20" step="0.5"></label>
+  </div>
+
+  <div id="ledger" class="abs"></div>
+</div>
+
+<aside id="nums" aria-label="The numbers behind part 3"></aside>
+
+<script src="data.js"></script>
+<script src="money.js?v=2dec"></script>
+<script>
+// ---------- the Prover's model, copied unchanged from index.html (farmYear, 22 Nov) ----------
+const ACRE_HA = 0.4047, HAM_M3 = 10000;
+const stageNow = b => b[4] / b[3] * 100;
+function farmYear(b, acres, m, w, alt, price) {
+  const C = CROPS, safe = b[3] * HAM_M3 / b[2] * acres * ACRE_HA;
+  const nowP = safe * stageNow(b) / 100;
+  const planP = nowP * ((1 - m) * C.paddy.mm + m * C.maize.mm + (1 - w) * C.wheat.mm + w * alt.mm) / (C.paddy.mm + C.wheat.mm);
+  const incNow = acres * (C.paddy.q * C.paddy.msp + C.wheat.q * C.wheat.msp);
+  const incPlan = acres * ((1 - m) * C.paddy.q * C.paddy.msp + m * C.maize.q * price(C.maize) + (1 - w) * C.wheat.q * C.wheat.msp + w * alt.q * price(alt));
+  return { safe, nowP, planP, saved: nowP - planP, incNow, incPlan };
+}
+const IGIDR = BENCHMARKS.find(x => x.rs === 7.7).rs;   // the lowest outside estimate of what's needed (Gupta & Mitra 2025, on profit)
+
+// ---------- the state of the farm and the levers ----------
+const SUNAM = BLOCKS.findIndex(b => b[0] === "Sunam");
+const S = { block: SUNAM, acres: 5, m: 1, w: 1, alt: "mustard", A: false, gap: 0.15, C: false, D: false, B: 0 };
+function compute(s = S) {
+  const b = BLOCKS[s.block], alt = CROPS[s.alt], atMSP = c => c.msp, atMkt = c => c.msp * (1 - s.gap);
+  const r = farmYear(b, s.acres, s.m, s.w, alt, s.A ? atMSP : atMkt);
+  const rMkt = farmYear(b, s.acres, s.m, s.w, alt, atMkt);
+  const saved = r.saved, pct = x => Math.round(x / r.safe * 100);
+  const incentive = s.C ? s.m * s.acres * ACRE_HA * MAIZE_INCENTIVE_HA : 0;
+  const powNet = s.D ? (r.nowP - r.planP) * POWER_RS_PER_M3 : 0;
+  const payment = Math.max(0, saved) * s.B;
+  const per = x => saved > 0 ? x / saved : 0;
+  const need = per(r.incNow - r.incPlan), needMkt = per(rMkt.incNow - rMkt.incPlan);
+  const c = per(incentive), d = per(powNet), bb = s.B;
+  return { b, alt, r, saved, pctNow: pct(r.nowP), pctPlan: pct(r.planP), within: r.planP <= r.safe,
+           need, needMkt, c, d, bb, open: need - c - d - bb, income: r.incPlan + incentive + powNet + payment - r.incNow,
+           stateCost: incentive + payment };
+}
+
+// ---------- the steps (presenter): the talk's order ----------
+const rs = n => (n < -0.5 ? "−" : "") + "₹" + Math.round(Math.abs(n)).toLocaleString("en-IN");
+const r1 = n => "₹" + n.toFixed(1);
+const STEPS = [
+  { id: "plan", grp: "One farm", tab: "The plan", set: { A: false, C: false, D: false, B: 0 },
+    cap: k => ({ kick: "Part 3 · one farm", h: "Within its share, but poorer",
+      p: `Its paddy goes to maize and its wheat to mustard: the farm now pumps <b>${k.pctPlan}%</b> of its share. It earns <b>${rs(-k.income)}</b> less a year, which is <b>${r1(k.need)}</b> for every 1,000 litres it no longer pumps.`,
+      src: "Gross income: district yield × price; the new crops sell 15% below the support price (assumed). Paddy and wheat are always bought at the support price." }) },
+  { id: "A", grp: "What the state could change", tab: "A · Buy the new crops", set: { A: true, C: false, D: false, B: 0 },
+    cap: k => ({ kick: "Lever A · the price and the buyer", h: "The state buys maize and mustard at the support price",
+      p: `The loss falls to <b>${rs(-k.income)}</b> a year, so what it would take falls from ${r1(k.needMkt)} to <b>${r1(k.need)}</b> per 1,000 litres. It does not close.`,
+      who: "Union government: CACP, Cabinet, Food Corporation of India",
+      src: "Support prices: PIB, kharif 2026–27 and rabi 2027–28. What buying at the support price would cost the state is not yet counted." }) },
+  { id: "C", grp: "What the state could change", tab: "C · Maize incentive", set: { A: true, C: true, D: false, B: 0 },
+    cap: k => ({ kick: "Lever C · on offer today", h: "Punjab's maize incentive",
+      p: `₹17,500 for each hectare moved from paddy to maize: <b>${r1(k.c)}</b> for every 1,000 litres this farm saves. That is what is on offer today, <b>under half</b> of even the lowest estimate of what's needed (${r1(IGIDR)}).`,
+      who: "Punjab Department of Agriculture, since 2025",
+      src: "Press: Babushahi, 4 Jun 2025; PTI via ThePrint, 3 May 2026. To verify at Punjab's notice." }) },
+  { id: "D", grp: "What the state could change", tab: "D · Power as cash", set: { A: true, C: true, D: true, B: 0 },
+    cap: k => ({ kick: "Lever D · a change, at no extra cost", h: "Free power, paid as cash",
+      p: `The state pays the farm today's power subsidy as money, and the farm pays for the power it uses: <b>${r1(k.d)}</b> for every 1,000 litres saved. The farm still earns <b>${rs(-k.income)}</b> less a year.`,
+      who: "Government of Punjab and its power utility",
+      src: "Press: ₹9,992–10,413 crore a year ÷ 24.9 billion m³ pumped = ₹4.0–4.2. To verify at the PSERC tariff order." }) },
+  { id: "gap", grp: "The finding", tab: "The gap", set: { A: true, C: true, D: true, B: 0 },
+    cap: k => ({ kick: "The finding", h: "What is on offer, against what it would take",
+      p: `On offer today: about <b>${r1(k.c)}</b>. With free power paid as cash: <b>${r1(k.c + k.d)}</b>, about the lowest outside estimate. On this farm's own figures, it is still <b>${r1(k.open)}</b> short for every 1,000 litres.`,
+      src: "Said openly: income is gross, not net, so the top of the range is about 1.8× too high; the 15% market gap is assumed; mustard's water is estimated; C and D rest on press figures. The fix: CACP cost of cultivation for Punjab." }) },
+  { id: "try", grp: "", tab: "Try it", set: null },
+];
+let step = 0;
+
+// ---------- drawing ----------
+const $ = id => document.getElementById(id);
+let MAX = 28;
+const X = v => Math.max(0, Math.min(v, MAX)) / MAX * 100 + "%";
+function place(el, a, b) { el.style.left = X(Math.min(a, b)); el.style.width = `calc(${X(Math.max(a, b))} - ${X(Math.min(a, b))})`; }
+function render() {
+  const k = compute(), st = STEPS[step], ex = st.id === "try";
+  document.body.classList.toggle("explore", ex);
+  MAX = Math.max(28, Math.ceil((Math.max(k.needMkt, k.need) + 2) / 5) * 5);
+  // the farm line: red only for the overdraft
+  const alt = k.alt.name, mix = [S.m ? `${Math.round(S.m * 100)}% of the paddy to maize` : "", S.w ? `${Math.round(S.w * 100)}% of the wheat to ${alt}` : ""].filter(Boolean).join(", ");
+  $("farm").innerHTML = `A <b>${S.acres}-acre farm in ${k.b[0]}</b>. ${mix ? mix[0].toUpperCase() + mix.slice(1) + "." : "No change of crop yet."} `
+    + `It pumps <span class="${k.within ? "" : "red"}"><b>${k.pctPlan}%</b></span> of its share of groundwater, down from <span class="red">${k.pctNow}%</span>.`;
+  if (k.saved <= 0) {   // nothing saved: no rate per 1,000 L to show
+    ["band", "ghost", "sC", "sD", "sB", "open"].forEach(id => $(id).style.opacity = 0); $("lab77").style.opacity = $("labTop").style.opacity = 0; $("offerLabs").innerHTML = "";
+  } else {
+    // what it would take: the range, IGIDR's ₹7.7 (profit) to this farm's own figure (gross); before A the top sits further right, kept as a ghost after
+    const top = Math.max(k.need, IGIDR);
+    place($("band"), IGIDR, top); $("band").style.opacity = 1;
+    place($("ghost"), top, k.needMkt); $("ghost").style.opacity = S.A && k.needMkt > top + 0.05 ? 1 : 0;
+    $("rule77").style.left = X(IGIDR);
+    $("lab77").style.left = X(IGIDR); $("lab77").style.opacity = 1;
+    $("lab77").innerHTML = `<b>${r1(IGIDR)}</b> lowest outside estimate<br><span class="g">IGIDR, Gupta &amp; Mitra 2025 · on profit</span>`;
+    $("labTop").style.left = X(top); $("labTop").style.opacity = 1;
+    $("labTop").innerHTML = `<b>${r1(k.need)}</b> this farm${S.A ? ", with A" : ""}<br><span class="g">the Prover · on gross income${S.A && k.needMkt > top + 0.05 ? ` · ${r1(k.needMkt)} without A` : ""}</span>`;
+    // what the state pays: C solid (on offer), D and B hatched (changes), then the open part, dashed
+    let x = 0; const segs = [["sC", k.c, "C"], ["sD", k.d, "D"], ["sB", k.bb, "B"]], labs = [];
+    const names = { C: "C · maize incentive", D: "D · power as cash", B: "B · paid per 1,000 L" };
+    for (const [id, v, n] of segs) {
+      const el = $(id); place(el, x, x + v); el.style.opacity = v > 0.01 ? 1 : 0;
+      el.querySelector(".in").textContent = v > 1.6 ? r1(v) : "";
+      if (v > 0.01) labs.push(`<div class="lab l" style="left:${X(x)}">${names[n]}</div>`);
+      x += v;
+    }
+    const o = $("open"); place(o, x, Math.max(x, k.need)); o.style.opacity = k.open > 0.05 ? 1 : 0;
+    o.querySelector(".n").textContent = r1(Math.max(0, k.open));
+    o.querySelector(".w").textContent = x > 0.01 ? "still open, on this farm's figures" : "nothing paid for the water saved";
+    if (k.open <= 0.05) labs.push(`<div class="lab r" style="left:${X(x)}"><b>Closed</b> on this farm's figures</div>`);
+    $("offerLabs").innerHTML = labs.join("");
+  }
+  // ticks
+  let t = ""; for (let v = 0; v <= MAX; v += 5) t += `<span style="left:${v / MAX * 100}%">₹${v}</span>`; $("ticks").innerHTML = t;
+  // the caption, or the controls
+  if (!ex) {
+    const c = st.cap(k), first = step === 0, last = step === STEPS.length - 1;
+    $("cap").innerHTML = `<div class="kicker">${c.kick}</div><h2>${c.h}</h2><p>${c.p}</p>`
+      + (c.who ? `<div class="who"><span>Held by</span>${c.who}</div>` : "")
+      + `<div class="src">${c.src}</div>`
+      + `<div class="nav"><button class="back" ${first ? "disabled" : ""}>Back</button><button class="next">${step === STEPS.length - 2 ? "Try it" : "Next"}</button></div>`;
+    $("cap").querySelector(".back").onclick = () => go(step - 1); $("cap").querySelector(".next").onclick = () => go(step + 1);
+  }
+  // the farm's year: income and the state's cost
+  $("ledger").innerHTML = `<div class="row"><span>Income compared with today, a year<small>gross; crops, plus whatever the levers pay</small></span><b>${rs(k.income)}</b></div>`
+    + `<div class="row"><span>Cost to the state beyond today's free power<small>${S.D ? "D adds nothing: the same subsidy, paid as money. " : ""}A's cost is not yet counted</small></span><b>${rs(k.stateCost)}</b></div>`
+    + `<button id="numsBtn">The numbers (N)</button>`;
+  $("numsBtn").onclick = () => $("nums").classList.toggle("on");
+  // tabs
+  const groups = []; STEPS.forEach((s, i) => { const g = groups.find(g => g.k === s.grp); g ? g.i.push(i) : groups.push({ k: s.grp, i: [i] }); });
+  $("stepnav").innerHTML = groups.map(g => `<div class="grp">${g.k ? `<div class="gk">${g.k}</div>` : `<div class="gk">&nbsp;</div>`}<div class="gi">${g.i.map(i =>
+    `<button data-i="${i}" class="${i === step ? "on" : i < step ? "done" : ""}">${STEPS[i].tab}</button>`).join("")}</div></div>`).join("")
+    + `<div class="hint">← → to step</div>`;
+  $("stepnav").querySelectorAll("button").forEach(b => b.onclick = () => go(+b.dataset.i));
+  syncCtl(); renderNums(k);
+}
+function go(i) {
+  i = Math.max(0, Math.min(STEPS.length - 1, i)); step = i;
+  const st = STEPS[i]; if (st.set) Object.assign(S, { block: SUNAM, acres: 5, m: 1, w: 1, alt: "mustard", gap: 0.15 }, st.set);
+  history.replaceState(null, "", "?step=" + STEPS[i].id); render();
+}
+
+// ---------- Try it: every lever ----------
+$("cBlock").innerHTML = BLOCKS.map((b, i) => `<option value="${i}">${b[0]} (${Math.round(stageNow(b))}%)</option>`).join("");
+function syncCtl() {
+  $("cBlock").value = S.block; $("cAc").value = S.acres; $("oAc").textContent = S.acres + (S.acres === 1 ? " acre" : " acres");
+  $("cM").value = S.m * 100; $("oM").textContent = Math.round(S.m * 100) + "%"; $("cW").value = S.w * 100; $("oW").textContent = Math.round(S.w * 100) + "%";
+  $("cAlt").value = S.alt; $("cA").checked = S.A; $("cG").value = S.gap * 100; $("oG").textContent = S.A ? "not used" : Math.round(S.gap * 100) + "%";
+  $("cC").checked = S.C; $("cD").checked = S.D; $("cB").value = S.B; $("oB").textContent = "₹" + S.B;
+}
+const ctl = { cBlock: v => S.block = +v, cAc: v => S.acres = +v, cM: v => S.m = v / 100, cW: v => S.w = v / 100, cAlt: v => S.alt = v, cG: v => S.gap = v / 100, cB: v => S.B = +v };
+for (const id in ctl) $(id).addEventListener("input", e => { ctl[id](e.target.value); render(); });
+["cA", "cC", "cD"].forEach(id => $(id).addEventListener("input", e => { S[id[1]] = e.target.checked; render(); }));
+$("ctlBack").onclick = () => go(STEPS.length - 2);
+
+// ---------- the numbers panel ----------
+function renderNums(k) {
+  const r = k.r, L = m3 => (m3 / 1e3).toFixed(1) + " million L";
+  $("nums").innerHTML = `<button class="close" onclick="document.getElementById('nums').classList.remove('on')">Close (N)</button>
+  <h3>The farm's year</h3>
+  <table><tr><th></th><th>Today</th><th>With these changes</th></tr>
+  <tr><td>Share of its safe limit pumped</td><td>${k.pctNow}%</td><td>${k.pctPlan}%</td></tr>
+  <tr><td>Groundwater pumped a year</td><td>${L(r.nowP)}</td><td>${L(r.planP)}</td></tr>
+  <tr><td>Crop income (gross)</td><td>${rs(r.incNow)}</td><td>${rs(r.incPlan)}</td></tr>
+  <tr><td>Maize incentive (C)</td><td>₹0</td><td>${rs(k.c * k.saved)}</td></tr>
+  <tr><td>Free power as cash, net of the power bill (D)</td><td>—</td><td>${rs(k.d * k.saved)}</td></tr>
+  <tr><td>Payment for water not pumped (B)</td><td>₹0</td><td>${rs(k.bb * Math.max(0, k.saved))}</td></tr>
+  <tr><td><b>Income compared with today</b></td><td></td><td><b>${rs(k.income)}</b></td></tr></table>
+  <h3>Paid or offered for saving water, per 1,000 L</h3>
+  <table><tr><td>Paani Bachao Paisa Kamao, 2018 pilot (₹4 per unit of power saved) <span class="tag">ESTIMATE</span></td><td>₹1.5</td></tr>
+  <tr><td>Punjab's maize incentive, ₹17,500/ha, at the benchmark farm <span class="tag">PRESS</span></td><td>₹3.8</td></tr>
+  <tr><td>The same incentive on this farm's litres saved (lever C)</td><td>${r1(k.c)}</td></tr></table>
+  <h3>What free power costs the state</h3>
+  <table><tr><td>Per 1,000 L pumped, 2025–26 <span class="tag">PRESS</span> (lever D pays this per 1,000 L saved)</td><td>₹4.2</td></tr></table>
+  <h3>Estimates of what's needed, per 1,000 L</h3>
+  <table><tr><td>IGIDR, Gupta &amp; Mitra 2025, WP-2025-002, p. 19: ₹35,000/ha to move 30% of paddy to maize or cotton, on profit</td><td>₹7.7</td></tr>
+  <tr><td>This farm, the Prover, gross income, without A / with A</td><td>${r1(k.needMkt)} / ${r1(compute({ ...S, A: true }).need)}</td></tr></table>
+  <h3>Measured, estimated, assumed</h3>
+  <ul><li>Measured: the block's safe limit and pumping (CGWB 2025–26 via INGRES); support prices (PIB); district yields (DES, 5-year mean).</li>
+  <li>Estimated: irrigation by crop (field studies in Punjab and Haryana; mustard and gram from PAU counts and trials).</li>
+  <li>Assumed: the farm takes its block's share of water by area; the market sits 15% below the support price; paddy converted from milled rice at 67%.</li>
+  <li>Press only, to verify: C (Punjab's maize notice) and D (PSERC tariff order).</li>
+  <li>Not yet in: costs (income is gross, so the need is about 1.8× too high), the loan, a bad year, lower recharge, A's cost to the state.</li></ul>
+  <p>Sources: Data_Verification/04_income; Review3_Propose/MONEY_FIGURES_CHECK_2026-11-30.md; CRIT_WEEK/FACT_SHEET.md (Money). <a href="index.html">The full Prover, parts 1–3</a>.</p>`;
+}
+
+// ---------- keys and clicks (the map's presenter keys) ----------
+addEventListener("keydown", e => {
+  if (e.target.closest?.("#ctl") && !["PageDown", "PageUp"].includes(e.key)) return;
+  if (e.key === "n" || e.key === "N") { $("nums").classList.toggle("on"); return; }
+  if (e.key === "Escape") { $("nums").classList.remove("on"); return; }
+  if (/^[1-6]$/.test(e.key)) { go(+e.key - 1); return; }
+  if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(step + 1); }
+  if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(step - 1); }
+});
+addEventListener("click", e => { if (e.button === 0 && !e.composedPath().some(el => el.matches && el.matches("button, input, select, label, #nums, #ctl, #cap, #stepnav"))) go(step + 1); });
+addEventListener("contextmenu", e => { if (e.composedPath().some(el => el.matches && el.matches("input, select, #ctl"))) return; e.preventDefault(); go(step - 1); });
+{ const q = new URLSearchParams(location.search).get("step"); const i = STEPS.findIndex(s => s.id === q); go(i < 0 ? 0 : i); }
+window.GAP = { compute, S, go };
+</script>
+</body>
+</html>
