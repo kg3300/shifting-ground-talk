@@ -2,7 +2,7 @@
 
 Krishna Goyal, M.S. Computational Design Practices, Columbia GSAPP, Fall 2026.
 
-In order: [map](web/hook_tour/map/index.html) (India, the Green Revolution belt, Punjab, then five steps) → [soil section](web/section/index.html) → [collage timeline](web/collage/index.html) → [Feasibility Prover](web/prover/index.html) (part 3 of the talk: [gap2](web/prover/gap2.html)).
+In order: [map](web/hook_tour/map/index.html) (India, the Green Revolution belt, Punjab, Sangrur–Barnala, Pumped, Burnt, Underground; the wells flip into the section) → [soil section](web/section/index.html) → [collage timeline](web/collage/index.html) → [Feasibility Prover](web/prover/index.html) (part 3 of the talk: [gap2](web/prover/gap2.html)).
 Keys: → and ← (or PageDown and PageUp) to move.
 
 Built from the coursework folder by `Review2_Prototype/kit/build_talk_site.py`; edit there, not here.

@@ -213,7 +213,7 @@ addEventListener("keydown", e => {
   e.preventDefault(); leaving = true;
   if (next) { toCollage(); return; }
   document.body.style.transition = ""; document.body.classList.remove("in");
-  setTimeout(() => { location.href = "../hook_tour/map/index.html?goto=burnt"; }, 500);   // 9 Dec: back to Burnt on the talk's map (hook_tour/map)
+  setTimeout(() => { location.href = "../hook_tour/map/index.html?goto=wells"; }, 500);   // 9 Dec: back to the wells, the talk map's last step (hook_tour/map)
 });
 // -> into the collage (Krishna, 11 Nov): the build runs backwards (labels fade, wells rise back into the ground line east to west,
 // the layers wipe up), so only the ground line is left; it then slides down to the collage's through line (y 913 of the frame),

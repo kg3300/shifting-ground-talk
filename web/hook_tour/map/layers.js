@@ -407,44 +407,47 @@ function drawIntro(c, now) {
 
 // HOOK COPY: India and the belt (build_southasia.py), drawn as the title page draws Punjab: outside India dimmed, white lines, the belt hatched
 const SAP = SA && Object.fromEntries(Object.entries(SA.d).map(([k, d]) => [k, new Path2D(d)]));
-let beltPat = null;
+let beltPat = null, SALBOX = [];                       // SALBOX: India and belt labels on screen, for dragging (Tune → Layout → Move)
 function drawSA(c) {
   const a = S.t.pre; if (!SA || a < 0.001 || !(S.k > 0)) return;
   const d = S.dpr, k = S.k, hs = hookScale(), I = S.t.saI, B = S.t.saB, it = v => v ? "italic " : "";
   c.save(); c.setTransform(d * k, 0, 0, d * k, d * S.tx, d * S.ty);
   const big = new Path2D(); big.rect(-1e6, -1e6, 2e6, 2e6);
-  const outI = new Path2D(); outI.addPath(big); outI.addPath(SAP.india); c.globalAlpha = a; c.fillStyle = `rgba(0,0,0,${TU.pjDimI})`; c.fill(outI, "evenodd");
+  const outI = new Path2D(); outI.addPath(big); outI.addPath(SAP.india); c.globalAlpha = a; c.fillStyle = `rgba(0,0,0,${TU.saDim ?? TU.pjDimI})`; c.fill(outI, "evenodd");
   if (B > 0.001) {                                    // the belt, hatched in the rice colour
-    const sp = TU.pjHatchSp, hk = `${sp}|${TU.riceCol}|${d}`;
+    const sp = TU.pjHatchSp, hk = `${sp}|${TU.riceCol}|${TU.saHatchA}|${d}`;
     if (!beltPat || beltPat.k !== hk) { const h = document.createElement("canvas"); h.width = h.height = sp * d; const hc = h.getContext("2d");
-      hc.strokeStyle = rgba(COL.rice, 0.95); hc.lineWidth = d; hc.beginPath(); hc.moveTo(0, sp * d); hc.lineTo(sp * d, 0); hc.stroke(); beltPat = c.createPattern(h, "repeat"); beltPat.k = hk; }
+      hc.strokeStyle = rgba(COL.rice, TU.saHatchA ?? 0.95); hc.lineWidth = d; hc.beginPath(); hc.moveTo(0, sp * d); hc.lineTo(sp * d, 0); hc.stroke(); beltPat = c.createPattern(h, "repeat"); beltPat.k = hk; }
     c.save(); c.globalAlpha = a * B; c.clip(SAP.belt); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = beltPat; c.fillRect(0, 0, MW * d, MH * d); c.restore(); }
   const line = (id, col, al, w) => { if (!SAP[id] || al <= 0.001) return; c.globalAlpha = a * al; c.strokeStyle = rgba(col); c.lineWidth = w * hs / k; c.lineJoin = c.lineCap = "round"; c.stroke(SAP[id]); };
-  line("countries", [255, 255, 255], 0.3, 0.75);
-  line("rivers", hex(TU.pjc_rivers, PJS.rivers.col), 0.8, 1.5 + 0.75 * B);
-  line("states", [255, 255, 255], PJS.states.a, PJS.states.w);
-  line("india_line", hex(TU.pjc_india_line, PJS.india_line.col), PJS.india_line.a, TU.pjw_india_line ?? PJS.india_line.w);
-  line("belt_line", [255, 255, 255], B, 1.75);
+  line("countries", [255, 255, 255], TU.saCountryA ?? 0.3, TU.saCountryW ?? 0.75);
+  line("rivers", hex(TU.pjc_rivers, PJS.rivers.col), TU.saRiverA ?? 0.8, (TU.saRiverW ?? 1.5) * (1 + 0.5 * B));
+  line("states", [255, 255, 255], TU.saStateA ?? PJS.states.a, TU.saStateW ?? PJS.states.w);
+  line("india_line", hex(TU.pjc_india_line, PJS.india_line.col), PJS.india_line.a, TU.saIndiaW ?? TU.pjw_india_line ?? PJS.india_line.w);
+  line("belt_line", [255, 255, 255], B, TU.saBeltW ?? 1.75);
   c.setTransform(d, 0, 0, d, 0, 0);
-  for (const n of SA.names) {                         // names: India large, its neighbours small; on the belt, the states
+  SALBOX = [];
+  for (const n of SA.names) {                         // names: India large, its neighbours small; on the belt, the states (Tune: words, sizes, drag)
     const al = n.v === "india" ? I : B; if (al < 0.001) continue;
-    const x = S.tx + n.x * k, y = S.ty + n.y * k; if (x < -300 || x > MW + 300 || y < -50 || y > MH + 50) continue;
-    const Bg = n.k === "big", fs = (Bg ? TU.tBigS : TU.tSmallS) * Math.max(.7, hs), t = tcase(n.t, Bg ? TU.tBigCase : TU.tSmallCase);
+    const key = `sa:${n.v}:${n.t}`, o = LOFF(key), x = S.tx + (n.x + o.dx) * k, y = S.ty + (n.y + o.dy) * k; if (x < -300 || x > MW + 300 || y < -50 || y > MH + 50) continue;
+    const Bg = n.k === "big", fs = (Bg ? TU.saBigS ?? TU.tBigS : TU.saSmallS ?? TU.tSmallS) * Math.max(.7, hs), t = tcase(TXT(key, n.t), Bg ? TU.tBigCase : TU.tSmallCase);
     c.globalAlpha = a * al; c.font = `${it(Bg ? TU.tBigI : TU.tSmallI)}${Bg ? 800 : 700} ${fs}px Inter`; c.textAlign = "center"; c.textBaseline = "middle";
     if ("letterSpacing" in c) c.letterSpacing = `${(Bg ? TU.tBigLS : TU.tSmallLS) * fs}px`;
     c.lineWidth = Bg ? 5 : 3; c.strokeStyle = "rgba(0,0,0,.55)"; c.strokeText(t, x, y);
-    c.fillStyle = rgba(hex(Bg ? TU.tBigC : TU.tSmallC, [255, 255, 255]), Bg ? TU.tBigA : TU.tSmallA); c.fillText(t, x, y); }
+    c.fillStyle = rgba(hex(Bg ? TU.tBigC : TU.tSmallC, [255, 255, 255]), Bg ? TU.tBigA : TU.tSmallA); c.fillText(t, x, y);
+    const w = c.measureText(t).width; SALBOX.push({ key, x: x - w / 2, y: y - fs / 2, w, h: fs * 1.2 }); }
   if ("letterSpacing" in c) c.letterSpacing = "0px";
-  if (B > 0.001) {                                    // callout to the belt, as the title page's to the 11 blocks
-    const ax = S.tx + SA.belt_pt[0] * k, ay = S.ty + SA.belt_pt[1] * k, lx = ax + 170 * hs, ly = ay - 150 * hs;
+  if (B > 0.001) {                                    // callout to the belt, as the title page's to the 11 blocks; its point stays on the belt, the text and elbow drag
+    const o = LOFF("sacall"), ax = S.tx + SA.belt_pt[0] * k, ay = S.ty + SA.belt_pt[1] * k, lx = ax + 170 * hs + o.dx * k, ly = ay - 150 * hs + o.dy * k;
     c.globalAlpha = a * B; c.strokeStyle = rgba(hex(TU.tCallLineC, [255, 255, 255]), .9); c.lineWidth = TU.tCallLineW;
     c.beginPath(); c.moveTo(ax, ay); c.lineTo(lx, ly); c.lineTo(lx + 16, ly); c.stroke();
     c.beginPath(); c.arc(ax, ay, 3, 0, 6.2832); c.fillStyle = rgba(hex(TU.tCallLineC, [255, 255, 255])); c.fill();
-    const fs1 = TU.tCallS * Math.max(.75, hs), fs2 = fs1 * .87, col = hex(TU.tCallC, [255, 255, 255]);
-    const t1 = tcase("Punjab and Haryana", TU.tCallCase), t2 = tcase("the Green Revolution belt", TU.tCallCase);
+    const fs1 = (TU.saCallS ?? TU.tCallS) * Math.max(.75, hs), fs2 = fs1 * .87, col = hex(TU.tCallC, [255, 255, 255]);
+    const t1 = tcase(TXT("sacall1", "Punjab and Haryana"), TU.tCallCase), t2 = tcase(TXT("sacall2", "the Green Revolution belt"), TU.tCallCase);
     c.textBaseline = "alphabetic"; c.textAlign = "left"; c.lineWidth = 4; c.strokeStyle = "rgba(0,0,0,.7)";
     c.font = `${it(TU.tCallI)}700 ${fs1}px Inter`; c.strokeText(t1, lx + 22, ly - 8); c.fillStyle = rgba(col); c.fillText(t1, lx + 22, ly - 8);
-    c.font = `${it(TU.tCallI)}500 ${fs2}px Inter`; c.strokeText(t2, lx + 22, ly + 10); c.fillStyle = rgba(col, .8); c.fillText(t2, lx + 22, ly + 10); }
+    const w1 = c.measureText(t1).width; c.font = `${it(TU.tCallI)}500 ${fs2}px Inter`; c.strokeText(t2, lx + 22, ly + 10); c.fillStyle = rgba(col, .8); c.fillText(t2, lx + 22, ly + 10);
+    SALBOX.push({ key: "sacall", x: lx + 22, y: ly - 8 - fs1, w: Math.max(w1, c.measureText(t2).width), h: fs1 + fs2 + 22 }); }
   c.restore();
 }
 // the title page's camera: Punjab in the space right of the title card
@@ -620,6 +623,7 @@ function placeLabels() {
   if (h !== labHTML) { g.innerHTML = h; labHTML = h; }
 }
 function labelBoxes() {                               // for dragging labels (layers_tune.js): the title page's canvas labels, or the map's SVG ones
+  if (S.t.pre > 0.5) return SALBOX;                    // HOOK COPY: the India and belt views
   if (S.t.intro > 0.5) return LBOX;
   return [...$("labels").querySelectorAll("text[data-k]")].map(t => { const b = t.getBBox(); return { key: t.dataset.k, x: b.x, y: b.y, w: b.width, h: b.height }; });
 }
@@ -750,15 +754,16 @@ const STEPS = [
     p: () => `Each ${capGlyph("unit")} red dot is <b>one million m³</b> pumped in a year beyond what the ground gives back: <b>${fmt(unitTotal(S.year))}</b> across the belt in ${assessTxt(S.year)}. ${beltStageTxt(S.year)} Barnala ${Math.round(excessHam(BL.find(b => b.name === "Barnala"), S.year) / UNIT_HAM)}, Mahal Kalan ${Math.round(excessHam(BL.find(b => b.name === "Mahal Kalan"), S.year) / UNIT_HAM)}. The dots sit on the rice that draws them, placed at random within each block.`,
     src: "CGWB Dynamic Ground Water Resource Assessment 2025–26 (INGRES): total extraction − annual extractable, per block. Placement within a block: random, on paddy (not well locations).",
     on: { lines: 1, rice: 1, extract: 1 }, fig: "extract", ghost: { rice: 1 }, dim: 1, year: 2026, view: "belt", call: "unit" },
+  { id: "burnt", g: "The fire", k: "Burnt", h: "Every autumn, the same rice burns",
+    p: () => `Each ${capGlyph("fire")} ember slice is the share of a dot's paddy that Sentinel-2 saw freshly burnt, season 2026 (to 27 Nov): <b>${fmt(T.burnt26)} ha</b> across the belt; ${fmt(T.burnt22)} ha in 2022. A floor, not a total. Shown: the 22 × 13 km with the most burning, mostly ${T.fireBlock.name}; each dot 200 m.`,
+    src: "Sentinel-2 burn scars, our method (20 m), checked blind (93.5%). Scars fade in about three days; smoke and cloud hide some.",
+    on: { lines: 1, rice: 1, fire: 1 }, fig: "fire", ghost: { rice: 1 }, dim: 1, year: 2026, view: "fire", call: "fire" },   // fire is the figure; rice the reference
+  // HOOK COPY (9 Dec, Krishna): the talk ends on the wells; → on this step flips the map into the soil section (flip_canvas.js)
   { id: "wells", g: "The water", k: "Underground", h: "Where the red goes: down",
     p: () => { const r = sectionRows(), a = medOf(r.map(q => q.b)), z = medOf(r.map(q => q.d)), f = medOf(r.map(q => q.d - q.b));
       return r.length ? `The ${r.length} wells read in 2013 and again in ${wellWinTxt(S.year)} (the latest readings: none after January 2024). Each ${capGlyph("ring")} ring's size is how far the water fell; its line runs to the section on the right. Median <b>${a.toFixed(1)} m</b> down in 2013, <b>${z.toFixed(1)} m</b> at the latest reading: a fall of <b>${f.toFixed(1)} m</b>.` : `No well read in both 2013 and ${wellWinTxt(S.year)} in view.`; },
     src: "CGWB and state monitoring wells (India Data Portal), pre-monsoon where a well has two or more readings; none after Jan 2024.",
     on: { lines: 1, rice: 1, extract: 1, wells: 1, section: 1 }, fig: "wells", ghost: { rice: 1, units: 1 }, dim: 1, year: 2026, view: "belt", call: "well" },
-  { id: "burnt", g: "The fire", k: "Burnt", h: "Every autumn, the same rice burns",
-    p: () => `Each ${capGlyph("fire")} ember slice is the share of a dot's paddy that Sentinel-2 saw freshly burnt, season 2026 (to 27 Nov): <b>${fmt(T.burnt26)} ha</b> across the belt; ${fmt(T.burnt22)} ha in 2022. A floor, not a total. Shown: the 22 × 13 km with the most burning, mostly ${T.fireBlock.name}; each dot 200 m.`,
-    src: "Sentinel-2 burn scars, our method (20 m), checked blind (93.5%). Scars fade in about three days; smoke and cloud hide some.",
-    on: { lines: 1, rice: 1, fire: 1 }, fig: "fire", ghost: { rice: 1 }, dim: 1, year: 2026, view: "fire", call: "fire" },   // fire is the figure; rice the reference
   { id: "explore", g: "Explore", k: "Explore", h: "One ground, every layer",
     p: () => `Rice, the water it takes, the ground it drains and the fire it ends in. Hover any dot or well for its values and sources; zoom in to 200 m dots; the menu (bottom left) holds the year and the layers.`,
     src: "Sources as in each step. Different years, layered: rice 2021; water 2025–26 (CGWB); wells to Jan 2024, the latest; fire, the 2026 season.",
@@ -766,8 +771,9 @@ const STEPS = [
 ];
 function renderNav() {
   const nav = $("stepnav"); if (!nav) return; nav.hidden = false;
-  const groups = []; STEPS.forEach((st, i) => { let g = groups.find(x => x.g === st.g); if (!g) groups.push(g = { g: st.g, items: [] }); g.items.push([i, st.k]); });
-  nav.innerHTML = groups.map(g => `<div class="grp"><div class="gk">${g.g}</div><div class="gi">${g.items.map(([i, k]) => `<button data-i="${i}" class="${i === S.step ? "on" : ""}">${k}</button>`).join("")}</div></div>`).join("") +
+  // HOOK COPY (9 Dec): tabs grouped only where neighbouring steps share a group, so the tabs read in the talk's order (The water comes twice)
+  const groups = []; STEPS.forEach((st, i) => { let g = groups[groups.length - 1]; if (!g || g.g !== st.g) groups.push(g = { g: st.g, items: [] }); g.items.push([i, st.k]); });
+  nav.innerHTML = groups.map(g => `<div class="grp"><div class="gk" data-g="${g.g}">${g.g}</div><div class="gi">${g.items.map(([i, k]) => `<button data-i="${i}" class="${i === S.step ? "on" : ""}">${k}</button>`).join("")}</div></div>`).join("") +
     `<div class="hint">← → steps</div>`;
   nav.querySelectorAll("button").forEach(b => b.onclick = () => goStep(+b.dataset.i));
 }
@@ -822,20 +828,25 @@ let idleT = null; const IDLE_MS = 90000;           // the exhibition: 90 s witho
 // Changes from the exhibition map, all here: always presenter mode (no idle reset, P does nothing); ← on the title page and → on Burnt
 // hand back to the hook page (postMessage); Burnt's Next button says Next. Everything else is the exhibition map, file for file.
 const HOOK = msg => { if (window.parent !== window) return window.parent.postMessage(Object.assign({ hookMap: 1 }, msg), "*");
-  if (msg.next) { document.body.style.transition = "opacity .5s"; document.body.style.opacity = 0; setTimeout(() => { location.href = "../../section/index.html?from=hook"; }, 500); } };   // on its own page: after Burnt, the soil section
-const BURNT = STEPS.findIndex(q => q.id === "burnt");
+  if (msg.next) { if (HOOK.going) return; HOOK.going = true;
+    if (window.flipToSectionCanvas && typeof FLIP_DATA !== "undefined") return window.flipToSectionCanvas().catch(() => { location.href = "../../section/index.html"; });   // the wells flip into the section
+    document.body.style.transition = "opacity .5s"; document.body.style.opacity = 0; setTimeout(() => { location.href = "../../section/index.html"; }, 500); } };   // on its own page: after Burnt, the soil section
+const BURNT = STEPS.findIndex(q => q.id === "wells");   // HOOK COPY (9 Dec): the talk's last step, now the wells (was Burnt); the name is kept so the hand-off code reads as before
 // HOOK COPY (9 Dec, Krishna: "India + belt in the map"): the talk opens on two views before the title page, in the title page's grammar:
 // India (hook slide 1's words), then the Green Revolution belt (hook slide 2's). → / ← move through India, the belt, Punjab (the title page), then the steps.
 const PRE = SA ? [
-  { kick: "India", h: "Shifting Ground", I: 1, B: 0, view: () => fitView(SA.india_bbox, 1.04),
+  { kick: "India", h: "Shifting Ground", I: 1, B: 0, view: () => preView(0, SA.india_bbox, 1.04),
     p: ["More than two in five of India's workers (43.0%) work in agriculture. It makes under a fifth of the economy's value (17.9%)."],
     src: "Workers: MoSPI, PLFS Annual Report 2025 (Jan–Dec 2025), usual status; a share of workers, not of the population. Value: NSO, gross value added at current prices, 2024–25 (provisional), via RBI Handbook of Statistics, Table 3. Different surveys and years." },
-  { kick: "Punjab and Haryana", h: "The Green Revolution belt", I: 0, B: 1, view: () => fitView(SA.belt_bbox, 1.7),
+  { kick: "Punjab and Haryana", h: "The Green Revolution belt", I: 0, B: 1, view: () => preView(1, SA.belt_bbox, 1.7),
     p: ["India grew 108 million tonnes of grain in 1970–71 and 358 million in 2024–25. Punjab and Haryana supplied about three of every four tonnes of the wheat the government bought in 2024–25.",
         "<b>Punjab 124 lakh tonnes, Haryana 71,</b> of 262 lakh tonnes bought across India."],
     src: "Foodgrains: Ministry of Agriculture via RBI Handbook of Statistics, Table 16 (31 Jul 2026). Wheat: PIB, procurement RMS 2024–25 as of 24 May 2024, via the press (to verify): Punjab 124.26 + Haryana 71.49 of 262.48 lakh tonnes (75%)." },
 ] : [];
 S.pre = PRE.length;                                   // PRE.length = the title page (Punjab)
+function preView(i, b, grow) {                       // Tune → Layout → Camera: zoom (× the fit) and shift (share of the screen) per view
+  const v = fitView(b, grow / (TU["pre" + i + "Z"] || 1)); return { ...v, tx: v.tx + (TU["pre" + i + "X"] || 0) * MW, ty: v.ty + (TU["pre" + i + "Y"] || 0) * MH };
+}
 function fitView(b, grow = 1) {                       // as punjabView: the box in the space right of the card
   const w = (b[2] - b[0]) * grow, h = (b[3] - b[1]) * grow, left = Math.min(MW * 0.42, 720 * Math.min(1, MW / 1920, MH / 1080));
   const aw = Math.max(100, MW - left - 60), ah = Math.max(100, MH - 140), k = Math.min(aw / w, ah / h);
@@ -846,25 +857,18 @@ function preCard(i) {
   if (i >= PRE.length) { box.hidden = true; ib.style.visibility = ""; return; }   // the title card stays laid out throughout, so the tuning measures it right
   const P = PRE[i];
   box.innerHTML = `<div class="kicker">${P.kick}</div><h1>${P.h}</h1>${P.p.map(t => `<p>${t}</p>`).join("")}<div class="src">Source: ${P.src}</div>`;
-  for (const q of [".kicker", "h1"]) { const s = ib.querySelector(q), t = box.querySelector(q); if (s && t) t.style.cssText = s.style.cssText; }
-  const s = ib.querySelector("p"); if (s) box.querySelectorAll("p").forEach(t => { t.style.cssText = s.style.cssText; });
   ib.style.visibility = "hidden"; box.hidden = false; placePre();
 }
-function placePre() {                                 // the title card's tuned size, width and left edge; the same bottom edge, so a taller card grows upward
-  const box = $("preBox"), ib = $("introBox"); if (box.hidden) return;
-  const rb = ib.getBoundingClientRect().bottom;
-  const op = box.style.opacity; box.style.cssText = ib.style.cssText; box.style.visibility = ""; box.style.opacity = op; const z = parseFloat(ib.style.zoom) || 1;
-  box.style.top = "auto"; box.style.bottom = Math.max(20, innerHeight - rb) / z + "px";
-}
+function placePre() { if (window.__tune) window.__tune.apply(); }   // the card's size, place, colours and edited words: layers_tune.js (apply → placePreBox)
 addEventListener("resize", () => setTimeout(placePre, 50));
 function goPre(i, instant) {
   i = Math.max(0, Math.min(PRE.length, i)); S.pre = i; const P = PRE[i], v = P ? P.view() : punjabView();
   const to = { pre: P ? 1 : 0, saI: P && P.I ? 1 : 0, saB: P && P.B ? 1 : 0 };
   if (instant) { Object.assign(S.t, to); S.flight = null; Object.assign(S, v); preCard(i); for (const b of ["preBox", "introBox"]) $(b).style.opacity = ""; dirty = true; return; }
-  for (const k in to) tween(S.t, k, to[k], 1600);
+  const fly = TU.preFly || 2600; for (const k in to) tween(S.t, k, to[k], fly * (TU.preFade || 0.6));
   for (const b of ["preBox", "introBox"]) $(b).style.opacity = 0;             // the card fades out, the camera flies, the next card fades in
-  flyLong(v, 2600);
-  clearTimeout(goPre.t); goPre.t = setTimeout(() => { preCard(i); for (const b of ["preBox", "introBox"]) $(b).style.opacity = ""; }, 1500);
+  flyLong(v, fly);
+  clearTimeout(goPre.t); goPre.t = setTimeout(() => { preCard(i); for (const b of ["preBox", "introBox"]) $(b).style.opacity = ""; }, fly * (TU.preCardAt || 0.58));
 }
 
 addEventListener("message", e => { const m = e.data || {}; if (!m.hookCmd) return;
@@ -960,7 +964,8 @@ if (Q.has("instant")) { stopPlay(); for (const a of anim) a.t0 = -1e9; if (Q.get
 requestAnimationFrame(frame);
 // canvas text (title-page names, the section panel) drawn before Inter has loaded falls back to another face and stays so: redraw once it is in
 if (document.fonts) { document.fonts.ready.then(() => { dirty = true; }); document.fonts.addEventListener("loadingdone", () => { dirty = true; }); }
-window.__layers = { S, BL, T, PYR, drawBase, redraw: () => { dirty = true; }, settle: () => { for (const q of anim) q.obj[q.key] = q.to; anim.length = 0; },
+window.__layers = { S, BL, T, PYR, drawBase, redraw: () => { dirty = true; },
+  PRE, rePre: () => { if (PRE[S.pre] && !S.flight && S.t.pre > 0.99) { Object.assign(S, PRE[S.pre].view()); dirty = true; } },   // Tune: re-frame the India or belt view live settle: () => { for (const q of anim) q.obj[q.key] = q.to; anim.length = 0; },
   draw: () => { drawMap(); drawSection(); placeLines(); placeLabels(); placeCall(); }, goStep, unitDots, beltStage, setTalk, talk: () => TALK, STEPS, STEPS_U: STEPS, showIntro, hideIntro, punjabView, stepFlight,
   labelBoxes, callText: k => { const A = callAnchor(k); return A ? A.t : ""; } };     // for checking in the console and for layers_tune.js
 })();

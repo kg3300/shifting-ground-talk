@@ -188,7 +188,7 @@ body.sec-bottom #tune { right: 56px; max-height: calc(100vh - var(--secH) - 32px
 #tune summary { cursor: pointer; font-weight: 700; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.85); }
 #tune .tn { color: rgba(255,255,255,.55); font-size: 11px; line-height: 1.4; margin-top: 5px; }
 #tune textarea { width: 100%; height: 90px; margin-top: 6px; background: #111; color: #ddd; border: 1px solid #444; font: 10px monospace; }
-body.tune-move #cap, body.tune-move #stepnav, body.tune-move #key, body.tune-move #introBox, body.tune-move #call .cb { outline: 2px dashed #fff; outline-offset: 3px; cursor: move; }
+body.tune-move #cap, body.tune-move #stepnav, body.tune-move #key, body.tune-move #introBox, body.tune-move #preBox, body.tune-move #call .cb { outline: 2px dashed #fff; outline-offset: 3px; cursor: move; }
 body.tune-move #cap *, body.tune-move #stepnav *, body.tune-move #key * { cursor: move; }
 body.tune-move #call .cb { pointer-events: auto; cursor: ew-resize; }
 body.tune-move #mapwrap, body.tune-move #intro { cursor: move; }
@@ -245,7 +245,9 @@ body.tune-edit [contenteditable="true"] { outline: 1px dashed #ffd84a; outline-o
 <script src="data/southasia_layer.js?v=1"></script>   <!-- HOOK COPY: India and the belt (build_southasia.py) -->
 <script src="data/water_lines.js?v=1"></script>
 <script src="data/borders.js?v=1"></script>
-<script src="layers.js?v=p1"></script>
-<script src="layers_tune.js?v=p1"></script>
+<script src="data/flip_data.js?v=1"></script>   <!-- HOOK COPY: the wells flip (build_flip_data.py) -->
+<script src="flip_canvas.js?v=1"></script>
+<script src="layers.js?v=p3"></script>
+<script src="layers_tune.js?v=p3"></script>
 </body>
 </html>

@@ -26,6 +26,10 @@ const DEF = {
   pjw_states: 0.75, pja_states: 0.35, pjc_states: W, pjw_districts: 0.5, pja_districts: 0.75, pjc_districts: W,
   pjw_rivers: 4, pja_rivers: 1, pjc_rivers: "#6facce", pjw_canals: 1.5, pja_canals: 1, pjc_canals: "#6090a9",
   pjw_area: 2, pja_area: 1, pjc_area: W, pjAreaCol: W, pjHatchA: 0.45, pjHatchSp: 6, pjDimP: 0.5, pjDimI: 0.6, tCallLineC: W, tCallLineW: 1.2,
+  // HOOK COPY (9 Dec): the opening India and belt views. null / 0 = follow the title page's value
+  preK: 1, preW: 0, saBigS: 34, saSmallS: 13, saCallS: 14, saDim: 0.5, saHatchA: 0.95, saCountryA: 0.3, saCountryW: 0.75, saStateA: 0.35, saStateW: 0.75,
+  saRiverA: 0.8, saRiverW: 1.5, saIndiaW: 2.5, saBeltW: 1.75,
+  pre0Z: 1, pre0X: 0, pre0Y: 0, pre1Z: 1, pre1X: 0, pre1Y: 0, preFly: 2600, preFade: 0.6, preCardAt: 0.58,
   txt: {}, pos: {}, lab: {},
 };
 let BAKED = {}, T = JSON.parse(JSON.stringify(DEF)), TAB = "Lines", editing = false, moving = false;
@@ -56,8 +60,9 @@ const tt = v => v === "upper" ? "uppercase" : v === "lower" ? "lowercase" : v ==
 function editTargets() {
   const L = window.__layers, SS = L ? L.STEPS : [], st = L && SS[L.S.step] ? SS[L.S.step].id : "blocks", out = [], G = [...new Set(SS.map(q => q.g))];   // keyed by step id (4 Dec)
   each("#introBox .kicker, #introBox h1, #introBox p, #introBox .note, #intro .flynote, #intro button.start, #intro button.free", (e, i) => out.push([e, "intro:" + i]));
+  const pb = $("preBox"); if (pb && !pb.hidden && L) each("#preBox .kicker, #preBox h1, #preBox p, #preBox .src", (e, i) => out.push([e, `pre:${L.S.pre}:${i}`]));   // HOOK COPY
   for (const [sel, k] of [["#cap .kicker", "kick"], ["#cap h2", "h2"], ["#cap p", "p"], ["#cap .src", "src"]]) { const e = document.querySelector(sel); if (e) out.push([e, `cap:${st}:${k}`]); }
-  each("#stepnav .gk", (e, i) => out.push([e, "navg:" + (G[i] || i)])); each("#stepnav button", (e, i) => out.push([e, "nav:" + (SS[i] ? SS[i].id : i)]));
+  each("#stepnav .gk", (e, i) => out.push([e, "navg:" + (e.dataset.g || G[i] || i)])); each("#stepnav button", (e, i) => out.push([e, "nav:" + (SS[i] ? SS[i].id : i)]));
   return out;
 }
 function applyText() { for (const [e, k] of editTargets()) {
@@ -95,10 +100,24 @@ function apply() {
     else css(el, { position: "", left: "", top: "", right: "", bottom: "" });
   }
   placeCapKey(k);
+  placePreBox(k);
   applyText();
   if (window.LAYERS_TUNE) Object.assign(window.LAYERS_TUNE, JSON.parse(JSON.stringify(T)), { _k: k });
-  if (window.__layers) window.__layers.redraw();
+  if (window.__layers) { if (window.__layers.rePre) window.__layers.rePre(); window.__layers.redraw(); }   // rePre: India / belt camera, after LAYERS_TUNE is current
   applying = false;
+}
+
+// ---------- HOOK COPY (9 Dec): the India and belt card ----------
+// Same type and colours as the title card; its own size and width. Unmoved, it stands on the title card's bottom-left corner (a taller card grows
+// upward); dragged (Layout → Move), each view keeps its own place, "pre:0" (India) and "pre:1" (belt), anchored to a screen corner like the panels.
+function placePreBox(k) {
+  const box = $("preBox"), ib = $("introBox"), L = window.__layers; if (!box || box.hidden || !ib || !L) return;
+  const z = k * T.intro * T.preK; css(box, { zoom: z, maxWidth: (T.preW || T.introW) + "px", position: "absolute" });
+  css(box.querySelector("h1"), { color: T.introTitleC, textTransform: tt(T.introCase), fontStyle: fs(T.introTitleI) });
+  css(box.querySelector(".kicker"), { color: T.introKickC, fontStyle: fs(T.introKickI) }); each("#preBox p", e => css(e, { color: T.introBodyC, fontStyle: fs(T.introBodyI) }));
+  const p = T.pos["pre:" + L.S.pre], w = box.offsetWidth * z, h = box.offsetHeight * z;
+  if (p) { const q = fromCorner(p, w, h); css(box, { left: (Math.max(0, q.x) / z) + "px", top: (Math.max(0, Math.min(innerHeight - 40, q.y)) / z) + "px", right: "auto", bottom: "auto" }); }
+  else { const r = ib.getBoundingClientRect(); css(box, { left: (r.left / z) + "px", top: "auto", right: "auto", bottom: (Math.max(20, innerHeight - r.bottom) / z) + "px" }); }
 }
 
 // ---------- the caption and the key (Krishna, 2 Dec) ----------
@@ -130,6 +149,9 @@ addEventListener("pointerdown", e => {
   const cb = e.target.closest("#call .cb");
   if (cb) { const id = "call:" + cb.dataset.k, p = T.pos[id] || (T.pos[id] = { u: 1, x: 0, y: 0 }), k = screenK() * T.all;
     return drag(e, dx => { p.x += dx / k; }); }   // sideways only: the line stays level (Krishna, 2 Dec)
+  const pb = $("preBox"), L0 = window.__layers;
+  if (pb && !pb.hidden && L0 && pb.contains(e.target)) { const id = "pre:" + L0.S.pre, r = pb.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;   // HOOK COPY
+    return drag(e, (dx, dy, ev) => { T.pos[id] = toCorner(ev.clientX - ox, ev.clientY - oy, r.width, r.height); }); }
   for (const id of Object.keys(PANELS)) { const el = $(id); if (el && el.offsetParent && el.contains(e.target)) {
     const r = el.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
     return drag(e, (dx, dy, ev) => { LEGACY.delete(id); T.pos[id] = toCorner(ev.clientX - ox, ev.clientY - oy, r.width, r.height); }); } }
@@ -158,6 +180,9 @@ const TABS = {
       + line3("rivers", "Rivers") + line3("canals", "Main canals"))
     + G("Title page: the 11 blocks, callout, dimming", line3("area", "11 blocks, dotted") + R_("pjHatchA", "Hatch opacity", 0, 1, 0.05) + R_("pjHatchSp", "Hatch spacing", 3, 16, 1) + C_("pjAreaCol", "Hatch colour")
       + R_("tCallLineW", "Callout line", 0.5, 4, 0.1) + C_("tCallLineC", "colour") + R_("pjDimP", "Dim outside Punjab", 0, 0.95, 0.02) + R_("pjDimI", "Dim outside India", 0, 0.95, 0.02))
+    + G("India and belt: lines", R_("saDim", "Dim outside India", 0, 0.95, 0.02) + R_("saIndiaW", "India's border, width", 0, 8, 0.25)
+      + R_("saCountryW", "Other borders, width", 0, 4, 0.05) + R_("saCountryA", "opacity", 0, 1, 0.05) + R_("saStateW", "State lines, width", 0, 4, 0.05) + R_("saStateA", "opacity", 0, 1, 0.05)
+      + R_("saRiverW", "Rivers, width", 0, 6, 0.1) + R_("saRiverA", "opacity", 0, 1, 0.05) + R_("saBeltW", "Belt outline, width", 0, 6, 0.05) + R_("saHatchA", "Belt hatch, opacity", 0, 1, 0.05))
     + G("The 11 blocks map: boundaries", R_("lwBelt", "Site outline", 0.5, 6, 0.1) + C_("lcBelt", "colour") + R_("lwBlock", "Block lines", 0.2, 3, 0.1) + R_("laBlock", "opacity", 0.1, 1, 0.05) + C_("lcBlock", "colour"))
     + G("The 11 blocks map: water", R_("lwCanal", "Canals", 0.2, 4, 0.1) + R_("lwRiver", "Rivers", 0.5, 6, 0.1) + R_("lwDrain", "Drains", 0.2, 3, 0.1) + R_("lwStream", "Streams", 0, 2, 0.1)
       + R_("laWater", "Water opacity", 0, 2, 0.05) + C_("lcWater", "Water colour"))
@@ -168,6 +193,11 @@ const TABS = {
       + ["PUNJAB", "PAKISTAN", "HARYANA", "HIMACHAL PRADESH", "RAJASTHAN", "JAMMU AND KASHMIR"].map(n => X_("name:" + n, n, n)).join("")
       + ["Sutlej", "Beas", "Ravi", "Chenab", "Jhelum"].map(n => X_("river:" + n, n, n)).join("")
       + ["rice", "unit", "well", "fire"].map(c => X_("call:" + c, "Callout box, " + ({ rice: "rice", unit: "water", well: "wells", fire: "fire" })[c], (window.__layers && window.__layers.callText(c)) || "")).join(""))
+    + G("India and belt (the two opening views)", R_("preK", "Card size (× the title card)", 0.5, 1.6, 0.01) + R_("preW", "Card width, px (0 = as the title card)", 0, 900, 10)
+      + `<div class="tn">The card's words: Edit text on the page while India or the belt is showing; each view keeps its own.</div>`
+      + R_("saBigS", "INDIA, size", 12, 80, 1) + R_("saSmallS", "Other names, size", 8, 30, 0.5) + R_("saCallS", "Belt callout, size", 8, 30, 0.5)
+      + X_("sacall1", "Belt callout, line 1", "Punjab and Haryana") + X_("sacall2", "Belt callout, line 2", "the Green Revolution belt")
+      + (typeof SOUTHASIA_LAYER !== "undefined" ? SOUTHASIA_LAYER.names.map(n => X_(`sa:${n.v}:${n.t}`, (n.v === "india" ? "India view: " : "Belt view: ") + n.t, n.t)).join("") : ""))
     + G("All text", R_("all", "Everything", 0.5, 1.3, 0.01) + `<div class="tn">Screen scale now <b>${screenK().toFixed(2)}</b> (this screen ÷ 1920 × 1080); sizes multiply it.</div>`)
     + G("Title card", R_("intro", "Size", 0.5, 1.4, 0.01) + R_("introW", "Width, px", 380, 900, 10) + S_("introCase", "Title case") + C_("introKickC", "Kicker colour") + C_("introTitleC", "Title colour") + C_("introBodyC", "Text colour")
       + I_([["introKickI", "kicker"], ["introTitleI", "title"], ["introBodyI", "text"]]))
@@ -189,7 +219,11 @@ const TABS = {
     + G("Fire and the grey dots beyond", C_("fireCol", "Fire colour") + C_("ctxCol", "Grey dots, colour") + R_("ctxA", "Grey dots, opacity", 0, 1, 0.02)),
   Layout: () =>
     `<button id="tuneMove">${moving ? "Done moving" : "Move: drag panels, callouts, labels"}</button><button id="tunePosReset">Reset panels</button><button id="tuneLabReset">Reset labels</button>
-    <div class="tn">While moving, drag: the title card, the caption, the step tabs, any callout box (sideways: its line stays level), and any label on the map (PUNJAB, neighbours, rivers, the 11-block callout, block names, values, towns). Map labels follow the zoom.</div>
+    <div class="tn">While moving, drag: the India or belt card (each view keeps its own place), the names and belt callout on those views, the title card, the caption, the step tabs, any callout box (sideways: its line stays level), and any label on the map (PUNJAB, neighbours, rivers, the 11-block callout, block names, values, towns). Map labels follow the zoom.</div>
+    ${G("Camera: India and the belt (live on the view showing)", R_("pre0Z", "India, zoom", 0.5, 3, 0.01) + R_("pre0X", "India, shift across", -0.5, 0.5, 0.005) + R_("pre0Y", "India, shift down", -0.5, 0.5, 0.005)
+      + R_("pre1Z", "Belt, zoom", 0.5, 3, 0.01) + R_("pre1X", "Belt, shift across", -0.5, 0.5, 0.005) + R_("pre1Y", "Belt, shift down", -0.5, 0.5, 0.005)
+      + R_("preFly", "Flight between views, ms", 800, 6000, 100) + R_("preFade", "Layers cross-fade (share of the flight)", 0.1, 1, 0.05) + R_("preCardAt", "Next card appears at (share of the flight)", 0.1, 1, 0.02)
+      + `<div class="tn">The flight from the belt to Punjab uses these too. Zoom above 1 = closer. Shifts are a share of the screen.</div>`)}
     <div class="tn">Moved: ${esc([...Object.keys(T.pos).map(k => PANELS[k] || k.replace("call:", "callout ")), ...Object.keys(T.lab)].join(", ") || "nothing yet")}</div>`,
   Satellite: () => R_("satDim", "Dim under data", 0, 0.9, 0.02) + R_("satA", "Brightness", 0.2, 1, 0.02) + `<div class="tn">Dim under data: how dark the satellite goes once rice, water or fire is on.</div>`,
   Save: () => `<button id="tuneCopy">Copy settings</button><button id="tuneReset">Reset everything</button>
