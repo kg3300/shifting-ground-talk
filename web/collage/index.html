@@ -8,12 +8,16 @@
 <!-- Act 2 of the Review 2 piece: the collage timeline (Krishna's design: sketches and decisions of 9–10 Nov).
      The whole collage is one halftone (overlaps multiplied, square grid, black on white). A window travels along the
      timeline; inside it the dots open onto the photographs as laid out in Figma.
-     Moving: hold → (or ←) and the window travels through the images; it stops by itself at each text stop, where the card
-     appears at the top; press again to carry on. Let go to pause anywhere. PageDown / PageUp / Space (a clicker) glide stop to stop.
+     LOCKED 10 Dec, for the talk (Krishna): stops, cards, images and layout as they are; only the speed and stop 6's line changed.
+     Moving (10 Dec): one press of → (or ←) carries the window through the images to the next text stop on its own and stops
+     there, where the card appears at the top; holding the key does the same. PageDown / PageUp / Space (a clicker) and a click
+     (right click: back) glide stop to stop. Past the last stop: the Prover; before the first: the soil section.
+     Speed 1.5× the 11 Nov values (Krishna, 10 Dec): travel 3.75 years a second (was 2.5); glide 2 s between stops (was 3).
      Below the collage: a through line with the decades and a marker for the window. Bottom right, in red (overdraft only):
      the belt's water table at the year the window has reached.
      Inputs: layout.json (positions from Figma frame 29:81), img/*.png (exports), beats.json (stops + card text), water.json (well data).
-     Settings: Krishna's values from 10 Nov are the defaults. Press T for the tuning panel; changes are remembered in that browser. -->
+     Settings: Krishna's values (11 Nov; speed 10 Dec) are the defaults. Press T for the tuning panel; changes are remembered in that
+     browser. The talk site (kit/build_talk_site.py) ignores browser storage and leaves out the parts marked "dev" (panel, hint). -->
 <style>
   /* Krishna's layout from Figma (frame 48:2, 10 Nov), in px of a 1920 x 1080 screen: --u is one such px on this screen,
      and --oy centres the 16:9 layout vertically on screens of another shape */
@@ -37,23 +41,11 @@
   #water .num { font-weight:800; font-size:calc(52 * var(--u)); line-height:1; font-variant-numeric:tabular-nums; }
   #water .lab { font-size:calc(12 * var(--u)); font-weight:700; letter-spacing:.06em; text-transform:uppercase; margin-top:calc(4 * var(--u)); }
   #water .src { color:var(--grey); font-size:calc(11 * var(--u)); margin-top:calc(2 * var(--u)); }
-  /* tuning panel */
-  #tune { position:fixed; right:12px; top:12px; width:280px; background:#fff; border:1px solid #000; padding:10px 12px;
-          font:12px/1.4 Inter, "Helvetica Neue", Arial, sans-serif; display:none; max-height:88vh; overflow:auto; z-index:5; }
-  #tune.on { display:block; }
-  #tune b { display:block; margin-bottom:4px; }
-  #tune label { display:block; margin:6px 0 0; }
-  #tune input[type=range] { width:100%; }
-  #tune select { width:100%; font:inherit; }
-  #tune pre { white-space:pre-wrap; word-break:break-all; font-size:11px; color:#555; margin:8px 0 0; }
-  #tune button { font:inherit; margin-top:6px; border:1px solid #000; background:#fff; padding:3px 8px; cursor:pointer; }
   .bare #card, .bare #water { display:none; }
   /* arriving from the soil section (?from=section, Krishna 11 Nov): only the through line shows, on white; the collage fades in around it */
   #from { position:fixed; inset:0; background:#fff; z-index:20; pointer-events:none; transition:opacity 1.2s ease; }
   #from i { position:absolute; left:0; right:0; top:calc(var(--oy) + 913 * var(--u)); height:max(1px, calc(1.5 * var(--u))); background:#000; transform:translateY(-50%); }
   #from.off { opacity:0; }
-  #hint { display:none; }   /* hidden for the talk (Krishna, 10 Nov); the controls are in the code comment at the top */
-  #hint { position:fixed; left:calc(77 * var(--u)); bottom:calc(var(--oy) + 30 * var(--u)); font-size:11px; color:#9a9a9a; transition:opacity .6s; }
 </style>
 </head>
 <body>
@@ -61,15 +53,13 @@
 <script>if (new URLSearchParams(location.search).get("from") === "section") document.write('<div id="from"><i></i></div>');</script>
 <div id="card"><div class="kicker"></div><div class="title"></div><div class="body"></div><div class="today"></div><div class="source"></div></div>
 <div id="water"><div class="num">–</div><div class="lab">Water below ground</div><div class="src"></div></div>
-<div id="tune"><b>Tuning (T to hide)</b><div id="sliders"></div><pre id="vals"></pre><button id="reset">Back to defaults</button></div>
-<div id="hint">Hold → to travel through time, ← to go back · T: tuning</div>
 
 <script>
 // ---------- settings: Krishna's tuned values (10 Nov) are the defaults ----------
-const DEF = { spacing: 3.5, dot: 0.55, gamma: 2, size: 1.4, feather: 0.25, part: 0.35, glide: 3,
+const DEF = { spacing: 3.5, dot: 0.55, gamma: 2, size: 1.4, feather: 0.25, part: 0.35, glide: 2,   // Krishna, 10 Dec: glide 3 -> 2 s (1.5x)
               breathe: "off", bRadius: 30, bAmp: 0, bSpeed: 0.5,
               shape: "circle", aspect: 0.5, scrollMode: "free", sens: 210, freeSpeed: 0.1,
-              posX: 0.5, posY: -0.03, outline: "off", input: "both", travel: 2.5 };   // Krishna, 11 Nov: travel 2.5
+              posX: 0.5, posY: -0.03, outline: "off", input: "both", travel: 3.75 };   // Krishna, 11 Nov: travel 2.5; 10 Dec: 3.75 (1.5x)
 const SELECTS = [
   ["shape", "Window shape", [["circle", "circle"], ["rect", "rectangle"]]],
   ["outline", "Window outline (to see it while tuning)", [["off", "hidden"], ["on", "shown"]]],
@@ -217,12 +207,13 @@ const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 // the next stop ahead (a hair's width, so a stop still counts as ahead until the window is exactly on it)
 const nextStop = dir => dir > 0 ? STOPS.findIndex(st => st.x > cxW + 1e-3)
                                 : STOPS.map(st => st.x < cxW - 1e-3).lastIndexOf(true);
+const hideHint = () => { const h = document.getElementById("hint"); if (h) h.style.opacity = 0; };   // absent on the talk site
 function go(i) {                                       // glide to stop i (clicker, Home/End, snap scrolling)
   if (i < 0 || i >= STOPS.length) return;
   hold = 0; vel = 0;
   idx = i; target = STOPS[i].x; anim = { from: cxW, to: STOPS[i].x, t0: performance.now(), dur: P.glide * 1000 };
   cooldown = anim.t0 + anim.dur * 0.6;
-  document.getElementById("hint").style.opacity = 0;
+  hideHint();
 }
 function camera() {        // keep the window at its set place across the screen, without running past either end of the strip
   const want = cssW * P.posX - cxW * s, lo = Math.min(0, cssW - W * s), hi = Math.max(0, cssW - W * s) / 2;
@@ -243,7 +234,7 @@ function travel(dt) {      // hold-to-travel: speed up while held, ease into the
     }
   }
   cxW = Math.max(0, Math.min(W, cxW + step)); target = cxW;
-  if (cxW === 0 || cxW === W) vel = 0;
+  if (cxW === 0 || cxW === W) { vel = 0; hold = 0; }   // the end of the strip with no stop ahead: stop there
   if (!hold && Math.abs(vel) < 2) vel = 0;
 }
 
@@ -392,7 +383,7 @@ addEventListener("wheel", e => {
   if (P.scrollMode === "free") {
     anim = null; hold = 0; vel = 0;
     target = Math.max(0, Math.min(W, target + delta * P.freeSpeed / s));
-    document.getElementById("hint").style.opacity = 0; dirty = true;
+    hideHint(); dirty = true;
     return;
   }
   if (anim && performance.now() < cooldown) { acc = 0; return; }
@@ -401,7 +392,7 @@ addEventListener("wheel", e => {
 }, { passive: false });
 const FWD = ["ArrowRight", "ArrowDown"], BACK = ["ArrowLeft", "ArrowUp"];
 addEventListener("keydown", e => {
-  if (e.key === "t" || e.key === "T") { document.getElementById("tune").classList.toggle("on"); return; }
+  if (e.key === "t" || e.key === "T") { document.getElementById("tune")?.classList.toggle("on"); return; }
   if (e.target.closest && e.target.closest("#tune")) return;   // keys adjust the focused slider, not the window
   if (FWD.includes(e.key) || BACK.includes(e.key)) {
     e.preventDefault();
@@ -416,7 +407,7 @@ addEventListener("keydown", e => {
       setTimeout(() => location.href = "../section/smoke_page.html", 450); return;
     }
     anim = null; target = cxW; hold = FWD.includes(e.key) ? 1 : -1; dirty = true;
-    document.getElementById("hint").style.opacity = 0;
+    hideHint();
   } else if (["PageDown", " "].includes(e.key)) {           // one stop on (a clicker, or a click); past the last stop, the Prover
     e.preventDefault(); if (anim || vel) return; const ni = nextStop(1);
     if (ni >= 0) go(ni); else { document.body.style.transition = "opacity .45s"; document.body.style.opacity = 0; setTimeout(() => location.href = "../prover/index.html", 450); }
@@ -428,17 +419,14 @@ addEventListener("keydown", e => {
   else if (e.key === "Home") go(0);
   else if (e.key === "End") go(STOPS.length - 1);
 });
-addEventListener("keyup", e => {
-  if ((FWD.includes(e.key) && hold > 0) || (BACK.includes(e.key) && hold < 0)) hold = 0;   // let go: ease to a pause
-});
-addEventListener("blur", () => { hold = 0; });
+// letting go no longer pauses (Krishna, 10 Dec): one press carries the window on to the next stop, where travel() stops it
 cv.addEventListener("pointermove", e => { mouse = { x: e.clientX, y: e.clientY }; if (P.breathe === "cursor") dirty = true; });
 cv.addEventListener("pointerleave", () => { mouse = null; });
 addEventListener("resize", () => layout());
 
 // tuning panel
 function buildPanel() {
-  const box = document.getElementById("sliders");
+  const box = document.getElementById("sliders"); if (!box) return;     // the talk site has no panel
   SELECTS.forEach(([k, name, opts]) => {
     const l = document.createElement("label"); l.textContent = name;
     const sb = document.createElement("select");
