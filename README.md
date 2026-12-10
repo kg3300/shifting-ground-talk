@@ -9,7 +9,7 @@ Fallbacks, in the site but not linked from the talk:
 - [web/prover/gap2.html](web/prover/gap2.html): the Prover's part 3 until 10 Dec (it links to [gap.html](web/prover/gap.html)).
 - [web/prover/index.html](web/prover/index.html): the earlier Prover.
 
-On GitHub Pages each is the site's address followed by the path above.
+Live: https://kg3300.github.io/shifting-ground-talk/ (fallbacks: https://kg3300.github.io/shifting-ground-talk/web/prover/gap2.html and https://kg3300.github.io/shifting-ground-talk/web/prover/index.html).
 
 ## Offline
 If the network fails, a copy of this site on the presenter's laptop runs without it. In a terminal, from the copy's folder:
