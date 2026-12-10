@@ -2,8 +2,21 @@
 
 Krishna Goyal, M.S. Computational Design Practices, Columbia GSAPP, Fall 2026.
 
-In order: [map](web/hook_tour/map/index.html) (India, the Green Revolution belt, Punjab, Sangrur–Barnala, Pumped, Burnt, Underground; the wells flip into the section) → [soil section](web/section/smoke_page.html) → [collage timeline](web/collage/index.html) → [Feasibility Prover](web/prover/index.html) (part 3 of the talk: [gap2](web/prover/gap2.html)).
-Keys: → and ← (or PageDown and PageUp) to move.
+In order: [map](web/hook_tour/map/index.html) (India, the Green Revolution belt, Punjab, Sangrur–Barnala, Pumped, Burnt, Underground; the wells flip into the section) → [soil section](web/section/smoke_page.html) → [collage timeline](web/collage/index.html) → [Feasibility Prover](web/prover/v3.html) (three pages; the talk ends on page 3).
+Keys: → and ← (or PageDown and PageUp, or a clicker) to move, forward and back through the whole talk.
+
+Fallbacks, in the site but not linked from the talk:
+- [web/prover/gap2.html](web/prover/gap2.html): the Prover's part 3 until 10 Dec (it links to [gap.html](web/prover/gap.html)).
+- [web/prover/index.html](web/prover/index.html): the earlier Prover.
+
+On GitHub Pages each is the site's address followed by the path above.
+
+## Offline
+If the network fails, a copy of this site on the presenter's laptop runs without it. In a terminal, from the copy's folder:
+
+    python -m http.server 8000 --bind 127.0.0.1
+
+then open http://localhost:8000/ in the browser (the talk's first screen). `--bind 127.0.0.1` keeps it on this computer, so no firewall prompt.
 
 Built from the coursework folder by `Review2_Prototype/kit/build_talk_site.py`; edit there, not here.
 
@@ -15,3 +28,4 @@ Built from the coursework folder by `Review2_Prototype/kit/build_talk_site.py`; 
 - Lines and places: Natural Earth; © OpenStreetMap contributors (ODbL 1.0); district outlines from geoBoundaries (ODbL 1.0).
 - Type: Inter (The Inter Project Authors), SIL Open Font License 1.1, bundled from Fontsource (web/fonts/inter/LICENSE).
 - Collage photographs: archive and press images, used for academic critique; sources listed in the collage notes. (To verify: rights.)
+- Prover crop cut-outs (web/prover/rice.png, maize.png): sources to be added after the crit (Krishna, 10 Dec).

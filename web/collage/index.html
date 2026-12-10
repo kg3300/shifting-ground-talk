@@ -11,7 +11,8 @@
      LOCKED 10 Dec, for the talk (Krishna): stops, cards, images and layout as they are; only the speed and stop 6's line changed.
      Moving (10 Dec): one press of → (or ←) carries the window through the images to the next text stop on its own and stops
      there, where the card appears at the top; holding the key does the same. PageDown / PageUp / Space (a clicker) and a click
-     (right click: back) glide stop to stop. Past the last stop: the Prover; before the first: the soil section.
+     (right click: back) glide stop to stop. Past the last stop: the Prover (v3.html, the talk's part 3, 10 Dec handover);
+     before the first: the soil section.
      Speed 1.5× the 11 Nov values (Krishna, 10 Dec): travel 3.75 years a second (was 2.5); glide 2 s between stops (was 3).
      Below the collage: a through line with the decades and a marker for the window. Bottom right, in red (overdraft only):
      the belt's water table at the year the window has reached.
@@ -400,7 +401,7 @@ addEventListener("keydown", e => {
     const last = STOPS[STOPS.length - 1];
     if (FWD.includes(e.key) && !anim && !vel && Math.abs(cxW - last.x) < 1) {   // at the last stop, one more press: on to the Prover
       document.body.style.transition = "opacity .45s"; document.body.style.opacity = 0;
-      setTimeout(() => location.href = "../prover/index.html", 450); return;
+      setTimeout(() => location.href = "../prover/v3.html", 450); return;
     }
     if (BACK.includes(e.key) && !anim && !vel && Math.abs(cxW - STOPS[0].x) < 1) {             // at the first stop, back: the soil section
       document.body.style.transition = "opacity .45s"; document.body.style.opacity = 0;
@@ -410,7 +411,7 @@ addEventListener("keydown", e => {
     hideHint();
   } else if (["PageDown", " "].includes(e.key)) {           // one stop on (a clicker, or a click); past the last stop, the Prover
     e.preventDefault(); if (anim || vel) return; const ni = nextStop(1);
-    if (ni >= 0) go(ni); else { document.body.style.transition = "opacity .45s"; document.body.style.opacity = 0; setTimeout(() => location.href = "../prover/index.html", 450); }
+    if (ni >= 0) go(ni); else { document.body.style.transition = "opacity .45s"; document.body.style.opacity = 0; setTimeout(() => location.href = "../prover/v3.html", 450); }
   }
   else if (e.key === "PageUp") {                                // one stop back; before the first stop, the soil section
     e.preventDefault(); if (anim || vel) return; const ni = nextStop(-1);
