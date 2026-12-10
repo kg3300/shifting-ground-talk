@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script>/* talk site (build_talk_site.py): no browser storage, tuning panels off */(function () { var none = { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {}, clear: function () {}, key: function () { return null; }, length: 0 }; try { Object.defineProperty(window, "localStorage", { value: none, configurable: true }); Object.defineProperty(window, "sessionStorage", { value: none, configurable: true }); } catch (e) {} addEventListener("keydown", function (e) { var t = e.target; if ((e.key === "t" || e.key === "T") && !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "")))) e.stopImmediatePropagation(); }, true); })();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Collage timeline</title>
 <link rel="stylesheet" href="../fonts/inter.css">   <!-- Inter, bundled (Krishna, 11 Nov) -->
@@ -413,7 +413,7 @@ addEventListener("keydown", e => {
     }
     if (BACK.includes(e.key) && !anim && !vel && Math.abs(cxW - STOPS[0].x) < 1) {             // at the first stop, back: the soil section
       document.body.style.transition = "opacity .45s"; document.body.style.opacity = 0;
-      setTimeout(() => location.href = "../section/index.html", 450); return;
+      setTimeout(() => location.href = "../section/smoke_page.html", 450); return;
     }
     anim = null; target = cxW; hold = FWD.includes(e.key) ? 1 : -1; dirty = true;
     document.getElementById("hint").style.opacity = 0;
@@ -423,7 +423,7 @@ addEventListener("keydown", e => {
   }
   else if (e.key === "PageUp") {                                // one stop back; before the first stop, the soil section
     e.preventDefault(); if (anim || vel) return; const ni = nextStop(-1);
-    if (ni >= 0) go(ni); else { document.body.style.transition = "opacity .45s"; document.body.style.opacity = 0; setTimeout(() => location.href = "../section/index.html", 450); }
+    if (ni >= 0) go(ni); else { document.body.style.transition = "opacity .45s"; document.body.style.opacity = 0; setTimeout(() => location.href = "../section/smoke_page.html", 450); }
   }
   else if (e.key === "Home") go(0);
   else if (e.key === "End") go(STOPS.length - 1);

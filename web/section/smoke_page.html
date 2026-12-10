@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><script>/* talk site (build_talk_site.py): no browser storage, tuning panels off */(function () { var none = { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {}, clear: function () {}, key: function () { return null; }, length: 0 }; try { Object.defineProperty(window, "localStorage", { value: none, configurable: true }); Object.defineProperty(window, "sessionStorage", { value: none, configurable: true }); } catch (e) {} addEventListener("keydown", function (e) { var t = e.target; if ((e.key === "t" || e.key === "T") && !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "")))) e.stopImmediatePropagation(); }, true); })();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soil section · smoke</title>
+<!-- SECTION WITH SMOKE (Krishna, 9-10 Dec 2026): Krishna's Figma frame 92:2 ("EXACT BOARD + PADDY", file KJYIdATJ25L9HI84gAYZGR) as the
+     page, with the paddy and Krishna's smoke made live. → goes on to the collage, ← back to the map's wells. index.html and tableau.html
+     are earlier versions, kept as fallbacks, not in the talk.
+     HOW THE MAP HANDS OVER (10 Dec, Krishna: "going white screen and back to the section"): there is no page load at the switch. While
+     the map is on its wells step, the map loads this page underneath itself in a hidden frame (?from=hook&embed); the page draws its
+     first state (white, 92:2's ground line and well heads: landing_92-2.js, the same file the flip lands on) and waits. When the flip
+     ends, the map simply uncovers it and says "go". Opened on its own (a reload, a link) the page runs the same way without waiting.
+     ARRIVAL (?from=hook), as index.html did it (Krishna, 10 Nov / 10 Dec: "the line comes in and then the section is masked and shown,
+     and so would the crops"; "drop the wells"):
+       0-1.5 s    the soil layers are unmasked downward from the line
+       1.5-3.5 s  the wells drop from their heads, west to east
+       2.6-3.5 s  the paddy is unmasked upward from the line
+       3.5-4.1 s  the rest of the board (scale, labels, satellite clock, sources) fades in
+     TIMELINE (from arrival; Krishna 10 Dec):
+       3.5-7.5 s  the smoke's dots grow in slowly, from the ground up ("smoke in at 7.5 seconds ... the fade in should be slow"), then drift
+       10-11.5 s  the paddy turns into the same dot screen; 11.5-15 s its dots shrink away, each at its own moment
+       15-20 s    the smoke's dots shrink away, top first; at 20 s only the section is left
+     THE SCREEN (the drawing's, Review3_Propose/drawing_24x36/collage_halftone): round dots on a 45° grid, 6 px cell,
+     r = sqrt(ink) x cell x 0.62, ink #3C3C3C (Krishna 10 Dec: greyscale), capped at 0.62 so dots never touch.
+     ASSETS: img/smoke_page/ base@2x.png = 92:2 exported with the paddy and smoke hidden; soil@2x.png = the same without the wells;
+     wells/w00-w14.png = each well's own pixels from base@2x.png (split_wells.py: soil + wells = base, pixel for pixel); paddy@2x.png
+     and smoke_ink.png (build_smoke_page.py). Keys: → / click = on to the collage; ← / right click = back to the map; R = replay the
+     timeline. ?t=N freezes the timeline at N s (for renders); ?t=N&run starts it at N s. -->
+<script src="landing_92-2.js"></script>
+<style>
+  html, body { margin:0; height:100%; background:#fff; overflow:hidden; }
+  body { opacity:0; transition:opacity .5s ease; }
+  body.in { opacity:1; }
+  #fr { position:fixed; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; }
+  #fr > * { position:absolute; left:0; top:0; }
+  #base, #soil { width:1920px; height:1080px; }
+  #base { transition:opacity .6s ease; }
+  #soil, #wells { display:none; }
+  #wells img { position:absolute; }
+  #c { width:1920px; height:340px; }
+  #ln { width:1920px; height:1080px; overflow:visible; pointer-events:none; }
+  body.intro #base { opacity:0; }
+  body.intro #soil, body.intro #wells { display:block; }
+  body.outro #base, body.outro #c { opacity:0; transition:opacity .6s ease; }
+</style>
+</head>
+<body>
+<div id="fr">
+  <img id="base" src="img/smoke_page/base@2x.png" alt="">
+  <img id="soil" src="img/smoke_page/soil@2x.png" alt="">
+  <div id="wells"></div>
+  <canvas id="c"></canvas>
+  <svg id="ln" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+<script>
+// before the first paint: place the frame as geometry.js does; arriving from the map, show only its last frame (white, 92:2's line and
+// heads), everything else masked until the build below
+(function () {
+  const b = document.body, fr = document.getElementById("fr"), s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  fr.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+  if (new URLSearchParams(location.search).get("from") !== "hook") return;
+  b.style.transition = "none"; b.classList.add("in", "intro");
+  document.getElementById("soil").style.clipPath = "inset(330px 237px 750px 124px)";      // none of the soil yet
+  document.getElementById("ln").innerHTML = window.LANDING_92_2.svg();
+})();
+</script>
+<script type="module">
+import { frameToScreen } from "./geometry.js";
+const LD = window.LANDING_92_2, QS = new URLSearchParams(location.search), INTRO = QS.get("from") === "hook", EMBED = INTRO && QS.has("embed");
+const TFIX = QS.has("t") && !QS.has("run") ? +QS.get("t") : null, TSTART = QS.has("t") ? +QS.get("t") : 0;
+const GX0 = LD.line.x0, GX1 = LD.line.x1, GY = LD.line.y, CLIPY = 329.5;             // 92:2's ground line; dots stop above it
+const SEC = { top: 330, bottom: 991, x0: 124, x1: 1683 };                            // the section's box in 92:2 (soil layers to the base of soil-08)
+const TL = { smoke0: 3.5, smoke1: 7.5, paddy0: 10.0, paddy1: 11.5, gone: 15.0, shrink: 1.6, out0: 15.0, out1: 20.0 };   // seconds (see the header)
+const CELL = 6, INKMAX = 0.62, INK = "#3C3C3C";
+const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+const tween = (ms, fn) => new Promise(done => { const s0 = performance.now();
+  const k = now => { const t = Math.min(1, (now - s0) / ms); fn(ease(t)); if (t < 1) requestAnimationFrame(k); else done(); }; requestAnimationFrame(k); });
+const go = url => { top.location.href = new URL(url, location.href).href; };       // leave the whole tab (this page may sit inside the map)
+
+const fr = document.getElementById("fr"), cvs = document.getElementById("c"), ctx = cvs.getContext("2d"), ln = document.getElementById("ln");
+const baseEl = document.getElementById("base"), soilEl = document.getElementById("soil"), wellsEl = document.getElementById("wells");
+const place = () => { const F = frameToScreen(); fr.style.transform = `translate(${F.x(0)}px, ${F.y(0)}px) scale(${F.s})`;
+  const B = F.s * (devicePixelRatio || 1); cvs.width = Math.round(1920 * B); cvs.height = Math.round(340 * B); ctx.setTransform(B, 0, 0, B, 0, 0); };
+place(); addEventListener("resize", place);
+
+// images: everything is loaded and decoded before the page says it is ready
+const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+const decoded = el => (el.decode ? el.decode() : Promise.resolve()).catch(() => {});
+const pixels = (im, w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d");
+  x.drawImage(im, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
+const wellsJ = INTRO ? await (await fetch("img/smoke_page/wells/wells.json")).json() : null;
+const wellImgs = INTRO ? wellsJ.boxes.map(([x0, y0, x1, y1], k) => { const im = new Image(); im.src = `img/smoke_page/wells/w${String(k).padStart(2, "0")}.png`;
+  Object.assign(im.style, { left: x0 + "px", top: y0 + "px", width: (x1 - x0) + "px", height: (y1 - y0) + "px", clipPath: "inset(0 0 100% 0)" });
+  wellsEl.append(im); return im; }) : [];
+const [paddyIm, inkIm] = await Promise.all([loadImg("img/smoke_page/paddy@2x.png"), loadImg("img/smoke_page/smoke_ink.png"),
+  decoded(baseEl), INTRO ? decoded(soilEl) : null, ...wellImgs.map(decoded)]);
+const SW = inkIm.width, SH = inkIm.height, inkPx = pixels(inkIm, SW, SH), SINK = new Float32Array(SW * SH);   // ink map: frame x 0-1920, rows 0-340
+for (let i = 0; i < SINK.length; i++) SINK[i] = inkPx[i * 4] / 255;
+const PY0 = 190, PH = 150, padPx = pixels(paddyIm, 1920, PH);                      // the paddy image covers frame rows 190-340
+
+// the screen: dot centres on a 45° grid tied to the frame, above the ground line
+const D = [], c45 = Math.SQRT1_2;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = -420; i < 420; i++) for (let j = -420; j < 420; j++) {
+  const x = (i - j) * CELL * c45, y = (i + j) * CELL * c45;
+  if (x < GX0 || x > GX1 + 8 || y < -2 || y > CLIPY + 2) continue;
+  let pi = 0, pa = 0; const py = Math.round(y) - PY0, px = Math.round(x);
+  if (py >= 0 && py < PH) { const k = (py * 1920 + px) * 4, a = padPx[k + 3] / 255, lum = (padPx[k] + padPx[k + 1] + padPx[k + 2]) / 765;
+    pa = a; pi = a * clamp((0.98 - lum) / 0.42); }                                   // rice greys -> fuller dots, so the crop reads apart from the smoke
+  const nearHead = y > 318 && LD.heads.some(([hx]) => Math.abs(hx - x) < 9);         // keep the well heads clear
+  const span = TL.out1 - TL.out0 - TL.shrink;                                         // the smoke leaves top first, with some scatter
+  D.push({ x, y, pi, pa, off: nearHead, te: TL.gone - rnd() * (TL.gone - TL.paddy1 - TL.shrink),
+           ts: TL.out0 + TL.shrink + span * (0.8 * clamp(y / CLIPY) + 0.2 * rnd()) });
+}
+
+const smokeAt = (x, y, T) => {                                                       // the smoke's ink, drifting under the screen
+  const dx = 9 * Math.sin(y / 64 + T * 0.33 + x / 310) + 4 * Math.sin(x / 37 - T * 0.55);
+  const dy = 6 * Math.sin(x / 83 + T * 0.27) + 3 * Math.sin(y / 29 + T * 0.6);
+  const u = (x + dx) | 0, v = (y + dy) | 0;
+  if (u < 0 || u >= SW || v < 0 || v >= SH) return 0;
+  return SINK[v * SW + u] * (0.9 + 0.1 * Math.sin(T * 0.8 + x / 400));
+};
+const dot = (x, y, ink) => { if (ink < 0.012) return; const r = Math.sqrt(Math.min(ink, INKMAX)) * CELL * 0.62; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832); };
+
+let padUp = INTRO && TFIX === null ? 0 : 1;                                          // how much of the paddy is unmasked (arrival)
+function draw(T) {
+  ctx.clearRect(0, 0, 1920, 340); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 1920, CLIPY); ctx.clip();
+  const lv = ease((T - TL.smoke0) / (TL.smoke1 - TL.smoke0)), front = lv * (GY + 160); // slow: the smoke grows in from the ground up
+  const pin = ease((T - TL.paddy0) / (TL.paddy1 - TL.paddy0));                         // the paddy: image -> dots
+  ctx.fillStyle = INK;
+  // 1. the smoke's dots (hidden where the paddy's dots stand in front of them)
+  if (lv > 0) { ctx.beginPath();
+    for (const d of D) { if (d.off) continue; const gIn = clamp((front - (GY - d.y)) / 160) * Math.sqrt(lv), sOut = clamp((d.ts - T) / TL.shrink);
+      if (!gIn || !sOut) continue;
+      const occ = d.pa * pin * clamp((d.te - T) / TL.shrink);
+      dot(d.x, d.y, smokeAt(d.x, d.y, T) * INKMAX * gIn * sOut * (1 - occ)); }
+    ctx.fill(); }
+  // 2. the paddy as drawn in Figma (unmasked upward from the line on arrival), fading as it turns to dots
+  if (pin < 1 && padUp > 0) { const h = (GY - PY0) * padUp; ctx.save(); ctx.beginPath(); ctx.rect(0, GY - h, 1920, h); ctx.clip();
+    ctx.globalAlpha = 1 - pin; ctx.drawImage(paddyIm, 0, PY0, 1920, PH); ctx.restore(); }
+  // 3. the paddy's dots: in from 10 s, each shrinking away by its own moment, all gone by 15 s
+  if (pin > 0) { ctx.beginPath();
+    for (const d of D) { if (!d.pi || d.off) continue; dot(d.x, d.y, d.pi * INKMAX * pin * clamp((d.te - T) / TL.shrink)); }
+    ctx.fill(); }
+  ctx.restore();
+}
+
+// inside the map (embed): say ready, then wait for "go" (sent when the flip ends); on its own the page starts at once
+if (EMBED) {
+  await new Promise(res => { addEventListener("message", e => { if (e.source === parent && e.data && e.data.sectionGo) res(); });
+    parent.postMessage({ sectionReady: 1 }, location.origin); });
+}
+
+// the clock: from arrival; 30 fps (lighter, and a stepped, print-like motion)
+let t0 = performance.now() - TSTART * 1000, last = 0;
+const loop = now => { if (now - last > 32) { last = now; draw(TFIX ?? (now - t0) / 1000); } requestAnimationFrame(loop); };
+requestAnimationFrame(loop);
+
+if (INTRO && TFIX === null) {
+  // 0-1.5 s the soil is unmasked downward from the line
+  const R = 1920 - SEC.x1, H = SEC.bottom - SEC.top;
+  await tween(1500, e => { soilEl.style.clipPath = `inset(${SEC.top}px ${R}px ${1080 - SEC.top - H * e}px ${SEC.x0}px)`; });
+  // 1.5-3.5 s the wells drop from their heads, west to east; 2.6-3.5 s the paddy is unmasked upward from the line
+  const drops = wellImgs.map((im, i) => sleep(i * 100).then(() => tween(600, e => { im.style.clipPath = `inset(0 0 ${(1 - e) * 100}% 0)`; })));
+  await sleep(1100); await tween(900, e => { padUp = e; }); await Promise.all(drops);
+  // 3.5-4.1 s the rest of the board (scale, labels, clock, sources) fades in UNDER the built section. Inside the section box the soil and
+  // wells already show the board's own pixels, so only the border texts appear. Only once the board is fully in are the built layers
+  // dropped (no visible change). (10 Dec, Krishna: a white flash as the border texts came in: the built layers used to be hidden
+  // at the start of the fade, so the half-transparent board showed white through.)
+  document.body.style.transition = "";
+  baseEl.style.opacity = "1";                                   // inline beats body.intro's 0, so #base's own .6 s transition runs
+  await sleep(700);
+  document.body.classList.remove("intro"); baseEl.style.opacity = "";   // same step: the board stays at 1, no transition
+  ln.innerHTML = ""; wellsEl.innerHTML = "";
+} else if (INTRO) { document.body.classList.remove("intro"); ln.innerHTML = ""; padUp = 1; }
+else if (TFIX !== null) { document.body.style.transition = "none"; document.body.classList.add("in"); }   // stills: no fade
+else setTimeout(() => document.body.classList.add("in"), 30);
+
+// keys: → on to the collage, ← back to the map's wells, R replays the timeline
+let leaving = false;
+addEventListener("keydown", e => {
+  if (e.key === "r" || e.key === "R") { t0 = performance.now(); return; }
+  const next = ["ArrowRight", "PageDown", " "].includes(e.key), back = ["ArrowLeft", "PageUp"].includes(e.key);
+  if (leaving || !(next || back)) return;
+  e.preventDefault(); leaving = true;
+  if (next) { toCollage(); return; }
+  document.body.classList.remove("in");
+  setTimeout(() => go("../hook_tour/map/index.html?goto=wells"), 500);
+});
+// -> into the collage (as index.html, 11 Nov): only the ground line stays; it slides down to the collage's through line (y 913),
+// stretches to the screen's edges and thins to its weight, and the collage opens on that same line (?from=section)
+async function toCollage() {
+  ln.innerHTML = `<line id="gl" x1="${GX0}" x2="${GX1}" y1="${GY}" y2="${GY}" stroke="#000" stroke-width="${LD.line.w}"/>`;
+  document.body.classList.add("outro");
+  await sleep(650);
+  const gl = ln.querySelector("#gl"), F = frameToScreen(), L = -F.x(0) / F.s - 4, Rr = (innerWidth - F.x(0)) / F.s + 4;
+  const W0 = LD.line.w, W1 = Math.max(1 / F.s, 1.5);
+  await tween(1300, e => {
+    gl.setAttribute("x1", GX0 + (L - GX0) * e); gl.setAttribute("x2", GX1 + (Rr - GX1) * e);
+    const yy = GY + (913 - GY) * e; gl.setAttribute("y1", yy); gl.setAttribute("y2", yy); gl.setAttribute("stroke-width", W0 + (W1 - W0) * e); });
+  go("../collage/index.html?from=section");
+}
+addEventListener("click", e => { if (e.button === 0) dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown" })); });
+addEventListener("contextmenu", e => { e.preventDefault(); dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp" })); });
+</script>
+</body>
+</html>

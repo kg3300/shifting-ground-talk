@@ -30,6 +30,9 @@ const DEF = {
   preK: 1, preW: 0, saBigS: 34, saSmallS: 13, saCallS: 14, saDim: 0.5, saHatchA: 0.95, saCountryA: 0.3, saCountryW: 0.75, saStateA: 0.35, saStateW: 0.75,
   saRiverA: 0.8, saRiverW: 1.5, saIndiaW: 2.5, saBeltW: 1.75,
   pre0Z: 1, pre0X: 0, pre0Y: 0, pre1Z: 1, pre1X: 0, pre1Y: 0, preFly: 2600, preFade: 0.6, preCardAt: 0.58,
+  // HOOK COPY (10 Dec): the title screen (India), px before the card's size (Claude's first values; Krishna tunes). Round 2: the kicker INDIA
+  // (white), SHIFTING GROUND in the map's red (#cap .kicker), the credit lines where the two numbers were
+  kickS: 13, ttlS: 54, subS: 20, credS: 18, preKickC: W, ttlC: "#f04640", subC: W, credC: W,
   txt: {}, pos: {}, lab: {},
 };
 let BAKED = {}, T = JSON.parse(JSON.stringify(DEF)), TAB = "Lines", editing = false, moving = false;
@@ -59,9 +62,11 @@ const tt = v => v === "upper" ? "uppercase" : v === "lower" ? "lowercase" : v ==
 // ---------- editable HTML text (title card, captions, step tabs) ----------
 function editTargets() {
   const L = window.__layers, SS = L ? L.STEPS : [], st = L && SS[L.S.step] ? SS[L.S.step].id : "blocks", out = [], G = [...new Set(SS.map(q => q.g))];   // keyed by step id (4 Dec)
-  each("#introBox .kicker, #introBox h1, #introBox p, #introBox .note, #intro .flynote, #intro button.start, #intro button.free", (e, i) => out.push([e, "intro:" + i]));
-  const pb = $("preBox"); if (pb && !pb.hidden && L) each("#preBox .kicker, #preBox h1, #preBox p, #preBox .src", (e, i) => out.push([e, `pre:${L.S.pre}:${i}`]));   // HOOK COPY
-  for (const [sel, k] of [["#cap .kicker", "kick"], ["#cap h2", "h2"], ["#cap p", "p"], ["#cap .src", "src"]]) { const e = document.querySelector(sel); if (e) out.push([e, `cap:${st}:${k}`]); }
+  // HOOK COPY (10 Dec): the title screen's words have their own keys (title:…), so no edit saved for the 9 Dec cards lands on the wrong line
+  const pb = $("preBox"); if (pb && !pb.hidden && L) { for (const [sel, k] of [["#preBox .kicker", "kick"], ["#preBox h1", "h1"], ["#preBox .sub", "sub"]]) { const e = document.querySelector(sel); if (e) out.push([e, "title:" + k]); }
+    each("#preBox .cred p", (e, i) => out.push([e, "title:cred" + i])); }   // Round 2: the credit lines, one key each
+  for (const [sel, k] of [["#cap .kicker", "kick"], ["#cap h2", "h2"], ["#cap .src", "src"]]) { const e = document.querySelector(sel); if (e) out.push([e, `cap:${st}:${k}`]); }
+  each("#cap p", (e, i) => out.push([e, `cap:${st}:${i ? "p" + (i + 1) : "p"}`]));   // the belt's card has two paragraphs (p, p2)
   each("#stepnav .gk", (e, i) => out.push([e, "navg:" + (e.dataset.g || G[i] || i)])); each("#stepnav button", (e, i) => out.push([e, "nav:" + (SS[i] ? SS[i].id : i)]));
   return out;
 }
@@ -107,17 +112,22 @@ function apply() {
   applying = false;
 }
 
-// ---------- HOOK COPY (9 Dec): the India and belt card ----------
-// Same type and colours as the title card; its own size and width. Unmoved, it stands on the title card's bottom-left corner (a taller card grows
-// upward); dragged (Layout → Move), each view keeps its own place, "pre:0" (India) and "pre:1" (belt), anchored to a screen corner like the panels.
+// ---------- HOOK COPY: the title screen's card (India; 9 Dec the India and belt cards, 10 Dec India only, now the title) ----------
+// Same type as the title card; its own size, width and colours. Unmoved, the two numbers stayed exactly where they sat on 9 Dec (Krishna,
+// 10 Dec): the top of that sentence 123.2 card px above the title card's tuned bottom-left corner (measured on the 9 Dec card at 1536 x 864:
+// 98.6 px at zoom 0.8), with the title and subtitle above it. Round 2: the credit lines take the numbers' place (their first line there).
+// Dragged (Layout → Move), the card keeps its own place, "pre:0", anchored to a screen corner like the panels.
+const NUMS_AT = 123.2;
 function placePreBox(k) {
   const box = $("preBox"), ib = $("introBox"), L = window.__layers; if (!box || box.hidden || !ib || !L) return;
   const z = k * T.intro * T.preK; css(box, { zoom: z, maxWidth: (T.preW || T.introW) + "px", position: "absolute" });
-  css(box.querySelector("h1"), { color: T.introTitleC, textTransform: tt(T.introCase), fontStyle: fs(T.introTitleI) });
-  css(box.querySelector(".kicker"), { color: T.introKickC, fontStyle: fs(T.introKickI) }); each("#preBox p", e => css(e, { color: T.introBodyC, fontStyle: fs(T.introBodyI) }));
-  const p = T.pos["pre:" + L.S.pre], w = box.offsetWidth * z, h = box.offsetHeight * z;
+  css(box.querySelector(".kicker"), { fontSize: T.kickS + "px", color: T.preKickC, fontStyle: fs(T.introKickI) });
+  css(box.querySelector("h1"), { fontSize: T.ttlS + "px", color: T.ttlC, textTransform: tt(T.introCase), fontStyle: fs(T.introTitleI) });
+  css(box.querySelector(".sub"), { fontSize: T.subS + "px", color: T.subC }); each("#preBox .cred p", e => css(e, { fontSize: T.credS + "px", color: T.credC, fontStyle: fs(T.introBodyI) }));
+  const p = T.pos["pre:" + L.S.pre], w = box.offsetWidth * z, h = box.offsetHeight * z, nums = box.querySelector(".cred");
   if (p) { const q = fromCorner(p, w, h); css(box, { left: (Math.max(0, q.x) / z) + "px", top: (Math.max(0, Math.min(innerHeight - 40, q.y)) / z) + "px", right: "auto", bottom: "auto" }); }
-  else { const r = ib.getBoundingClientRect(); css(box, { left: (r.left / z) + "px", top: "auto", right: "auto", bottom: (Math.max(20, innerHeight - r.bottom) / z) + "px" }); }
+  else { const r = ib.getBoundingClientRect(), top = r.bottom - NUMS_AT * z - (nums ? nums.offsetTop * z : 0);
+    css(box, { left: (r.left / z) + "px", top: (Math.max(0, top) / z) + "px", right: "auto", bottom: "auto" }); }
 }
 
 // ---------- the caption and the key (Krishna, 2 Dec) ----------
@@ -193,9 +203,11 @@ const TABS = {
       + ["PUNJAB", "PAKISTAN", "HARYANA", "HIMACHAL PRADESH", "RAJASTHAN", "JAMMU AND KASHMIR"].map(n => X_("name:" + n, n, n)).join("")
       + ["Sutlej", "Beas", "Ravi", "Chenab", "Jhelum"].map(n => X_("river:" + n, n, n)).join("")
       + ["rice", "unit", "well", "fire"].map(c => X_("call:" + c, "Callout box, " + ({ rice: "rice", unit: "water", well: "wells", fire: "fire" })[c], (window.__layers && window.__layers.callText(c)) || "")).join(""))
-    + G("India and belt (the two opening views)", R_("preK", "Card size (× the title card)", 0.5, 1.6, 0.01) + R_("preW", "Card width, px (0 = as the title card)", 0, 900, 10)
-      + `<div class="tn">The card's words: Edit text on the page while India or the belt is showing; each view keeps its own.</div>`
-      + R_("saBigS", "INDIA, size", 12, 80, 1) + R_("saSmallS", "Other names, size", 8, 30, 0.5) + R_("saCallS", "Belt callout, size", 8, 30, 0.5)
+    + G("Title screen (India)", R_("preK", "Card size (× the title card)", 0.5, 1.6, 0.01) + R_("preW", "Card width, px (0 = as the title card)", 0, 900, 10)
+      + R_("kickS", "INDIA (kicker), size", 8, 32, 0.5) + R_("ttlS", "SHIFTING GROUND, size", 24, 120, 1) + R_("subS", "Subtitle, size", 10, 48, 0.5) + R_("credS", "Credit lines, size", 10, 40, 0.5)
+      + C_("preKickC", "Kicker colour") + C_("ttlC", "Title colour") + C_("subC", "Subtitle colour") + C_("credC", "Credits colour")
+      + `<div class="tn">Sizes in px before the card size and the screen scale. Unmoved, the credits' first line stays where the two numbers' first line was; bigger sizes grow downward there and upward above it. Words: Edit text on the page while India is showing.</div>`)
+    + G("India and the belt: names and callout", R_("saBigS", "INDIA, size", 12, 80, 1) + R_("saSmallS", "Other names, size", 8, 30, 0.5) + R_("saCallS", "Belt callout, size", 8, 30, 0.5)
       + X_("sacall1", "Belt callout, line 1", "Punjab and Haryana") + X_("sacall2", "Belt callout, line 2", "the Green Revolution belt")
       + (typeof SOUTHASIA_LAYER !== "undefined" ? SOUTHASIA_LAYER.names.map(n => X_(`sa:${n.v}:${n.t}`, (n.v === "india" ? "India view: " : "Belt view: ") + n.t, n.t)).join("") : ""))
     + G("All text", R_("all", "Everything", 0.5, 1.3, 0.01) + `<div class="tn">Screen scale now <b>${screenK().toFixed(2)}</b> (this screen ÷ 1920 × 1080); sizes multiply it.</div>`)
@@ -219,11 +231,11 @@ const TABS = {
     + G("Fire and the grey dots beyond", C_("fireCol", "Fire colour") + C_("ctxCol", "Grey dots, colour") + R_("ctxA", "Grey dots, opacity", 0, 1, 0.02)),
   Layout: () =>
     `<button id="tuneMove">${moving ? "Done moving" : "Move: drag panels, callouts, labels"}</button><button id="tunePosReset">Reset panels</button><button id="tuneLabReset">Reset labels</button>
-    <div class="tn">While moving, drag: the India or belt card (each view keeps its own place), the names and belt callout on those views, the title card, the caption, the step tabs, any callout box (sideways: its line stays level), and any label on the map (PUNJAB, neighbours, rivers, the 11-block callout, block names, values, towns). Map labels follow the zoom.</div>
+    <div class="tn">While moving, drag: the India card (the title screen), the names and belt callout on India and the belt, the caption, the step tabs, any callout box (sideways: its line stays level), and any label on the map (PUNJAB, neighbours, rivers, the 11-block callout, block names, values, towns). Map labels follow the zoom.</div>
     ${G("Camera: India and the belt (live on the view showing)", R_("pre0Z", "India, zoom", 0.5, 3, 0.01) + R_("pre0X", "India, shift across", -0.5, 0.5, 0.005) + R_("pre0Y", "India, shift down", -0.5, 0.5, 0.005)
       + R_("pre1Z", "Belt, zoom", 0.5, 3, 0.01) + R_("pre1X", "Belt, shift across", -0.5, 0.5, 0.005) + R_("pre1Y", "Belt, shift down", -0.5, 0.5, 0.005)
       + R_("preFly", "Flight between views, ms", 800, 6000, 100) + R_("preFade", "Layers cross-fade (share of the flight)", 0.1, 1, 0.05) + R_("preCardAt", "Next card appears at (share of the flight)", 0.1, 1, 0.02)
-      + `<div class="tn">The flight from the belt to Punjab uses these too. Zoom above 1 = closer. Shifts are a share of the screen.</div>`)}
+      + `<div class="tn">The flights to, from and between India, the belt and Punjab use these too (Punjab → the 11 blocks keeps its 5 s). Zoom above 1 = closer. Shifts are a share of the screen.</div>`)}
     <div class="tn">Moved: ${esc([...Object.keys(T.pos).map(k => PANELS[k] || k.replace("call:", "callout ")), ...Object.keys(T.lab)].join(", ") || "nothing yet")}</div>`,
   Satellite: () => R_("satDim", "Dim under data", 0, 0.9, 0.02) + R_("satA", "Brightness", 0.2, 1, 0.02) + `<div class="tn">Dim under data: how dark the satellite goes once rice, water or fire is on.</div>`,
   Save: () => `<button id="tuneCopy">Copy settings</button><button id="tuneReset">Reset everything</button>

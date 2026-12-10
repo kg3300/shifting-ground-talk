@@ -84,9 +84,13 @@ function depthAt(w, Y) {
 // ---------- state ----------
 const Q = new URLSearchParams(location.search);
 const S = {
-  year: 2026, k: 1, tx: 0, ty: 0, dpr: Math.min(2, window.devicePixelRatio || 1),
+  year: 2026, k: 1, tx: 0, ty: 0, dpr: Q.has("dpr") ? Math.max(1, Math.min(2, +Q.get("dpr") || 1)) : 1,
+  // ZOOM PASS (9-10 Dec, Krishna: "the standard density switch is smoother, let's run with that"): the talk copy draws the map at standard
+  // density on every screen. On a high-density screen (Krishna's laptop runs at 250%; Laura's may be a Retina) that is a quarter of the
+  // pixels, so the zooms run at full speed; the map's dots and canvas labels are a little softer up close, the cards and tabs stay sharp.
+  // ?dpr=2 draws it sharp again (the old default on a high-density screen: min(2, devicePixelRatio)).
   on: { lines: true, rice: false, extract: false, wells: false, section: false, fire: false },
-  t: { lines: 1, rice: 0, extract: 0, wells: 0, section: 0, fire: 0, gRice: 0, gUnits: 0, dim: 0, pan: 0, intro: 0, border: 0, pre: 0, saI: 0, saB: 0 },   // animated 0..1; g* = kept as a ghost, dim = satellite dimmed, border = step 1's state lines
+  t: { lines: 1, rice: 0, extract: 0, wells: 0, section: 0, fire: 0, gRice: 0, gUnits: 0, dim: 0, pan: 0, intro: 0, border: 0, pre: 0, saI: 0, saB: 0, saX: 1 },   // animated 0..1 (saX: the exhibition's photos, = 1 - pre except while they swap in late); g* = kept as a ghost, dim = satellite dimmed, border = step 1's state lines
   step: 0, playing: null,
   sec: Q.get("section") === "bottom" ? "bottom" : "right",          // section on the right (the design) or at the bottom (S key)
   base: Q.get("base") === "paper" ? "paper" : "dark",                // paper: no satellite, for the Figma exports
@@ -211,7 +215,7 @@ function drawBorders(c, a) {                              // Krishna, 2 Dec: ste
 // Krishna, 2 Dec: bigger, and only what each mark shows (no dates or sources: the caption carries them). Glyphs at 1.2x their first drawing.
 const glyph = (w, h, body) => `<svg width="${w * 1.2}" height="${h * 1.2}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 function renderKey() {
-  const k = $("key"); if (!k) return; k.hidden = false;
+  const k = $("key"); if (!k || S.hold) return; k.hidden = !!STEPS[S.step].scene; if (k.hidden) return;   // S.hold: a step change is fading the key out (smoothness, 10 Dec)   // HOOK COPY (10 Dec): no key on the grain steps (none of its marks is on them)
   const st = STEPS[S.step], last = S.step === STEPS.length - 1, w = S.waiting && st.later, on = w ? Object.fromEntries(Object.entries(st.on || {}).filter(([l]) => !st.later.on[l])) : st.on || {},
     isNew = l => last || (w ? st.later.fig0 : st.fig) === l;
   const rows = [
@@ -221,8 +225,10 @@ function renderKey() {
       `<b>Dot size</b> = share of the ground in paddy`],
     ["extract", glyph(62, 14, `<circle cx="8" cy="7" r="3" fill="${rgba(UNIT_COL)}"/>`),
       `<b>Red dot</b> = 1 million m³ pumped in a year beyond the safe limit`],
-    ["wells", glyph(62, 34, [5, 10, 20].map((m, i) => `<circle cx="${[10, 26, 46][i]}" cy="17" r="${ringR(m)}" fill="none" stroke="${rgba(FALL)}" stroke-width="1.6"/>`).join("")),
-      `<b>Ring</b> = a well's fall in water since 2013 <i>(5 · 10 · 20 m)</i>`],
+    st.on.section ? ["wells", glyph(62, 34, [5, 10, 20].map((m, i) => `<circle cx="${[10, 26, 46][i]}" cy="17" r="${ringR(m)}" fill="none" stroke="${rgba(FALL)}" stroke-width="1.6"/>`).join("")),
+      `<b>Ring</b> = a well's fall in water since 2013 <i>(5 · 10 · 20 m)</i>`]
+      // HOOK COPY (Round 2, Krishna): on "On the ground" the rings are one size and mark the section's wells; no size legend
+      : ["wells", glyph(62, 34, `<circle cx="17" cy="17" r="${RING_ONE}" fill="none" stroke="${rgba(FALL)}" stroke-width="1.6"/>`), `<b>Ring</b> = one of the 15 monitoring wells in the section`],
     ["fire", glyph(62, 18, `<circle cx="9" cy="9" r="7" fill="${rgba(COL.rice)}"/><path d="M9,2 A7,7 0 0,1 15.6,6.7 L9,9Z" fill="${rgba(COL.ember)}"/>`),
       `<b>Ember slice</b> = share of a dot seen burnt${last ? " <i>(zoom in)</i>" : ""}`],
   ].filter(([l]) => last || on[l]);
@@ -293,8 +299,13 @@ function dotsInto(buf, bw, bh, col, ox, oy, p, nx, ny, R, area, alpha) {
           if ((buf[row + x] >>> 24) < q) buf[row + x] = (col | q << 24) >>> 0; } } } }
 }
 const MARGIN = 96, SETTLE = 160; let camAt = 0;
-const layerCache = () => ({ cv: document.createElement("canvas"), key: null, cam: null, stale: false });
-const C_CTX = layerCache(), C_RICE = layerCache(), C_FIRE = layerCache(), C_PJ = layerCache(), C_SAT = layerCache(), C_WATER = layerCache(), C_SA = layerCache(), C_SAB = layerCache();
+// ZOOM PASS (9 Dec): the layers take turns. A kept layer is redrawn once the camera has stretched it by 25% (s outside 0.8-1.25); every layer
+// starts a move from the same picture, so all of them reached 25% on the same frame (4-5 redraws at once: the 150-220 ms frames). Now each
+// layer's first redraw in a move comes at its own stretch, 1.25^(i/5) (1.05, 1.09, 1.14, 1.20, 1.25), and 1.25 after that, so their redraws
+// fall on different frames. Each is redrawn earlier than before, never later: no layer is ever stretched more than before.
+const SLIM = 1.25, NSTAG = 5;
+const layerCache = (stag = NSTAG - 1) => ({ cv: document.createElement("canvas"), key: null, cam: null, stale: false, stag, lim: SLIM });
+const C_CTX = layerCache(1), C_RICE = layerCache(2), C_FIRE = layerCache(3), C_PJ = layerCache(3), C_SAT = layerCache(0), C_WATER = layerCache(4), C_SA = layerCache(1), C_SAB = layerCache(2);
 const CACHES = [C_CTX, C_RICE, C_FIRE, C_PJ, C_SAT, C_WATER, C_SA, C_SAB];
 function onLayer(fn) { return (cv, md) => { const g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); fn(g, md); }; }
 function cached(C, key, render, c, alpha, now) {
@@ -303,10 +314,11 @@ function cached(C, key, render, c, alpha, now) {
   let s = 1, dx = -md, dy = -md, redo = C.key !== key || !cam || C.cv.width !== w || C.cv.height !== h;
   if (!redo && !same) {
     s = S.k / cam.k; dx = (-md - cam.tx * d) * s + S.tx * d; dy = (-md - cam.ty * d) * s + S.ty * d;
-    redo = now - camAt >= SETTLE || s < 0.8 || s > 1.25 || level() !== cam.L || dx > 0 || dy > 0 || dx + w * s < mapC.width || dy + h * s < mapC.height;
+    redo = now - camAt >= SETTLE || s < 1 / C.lim || s > C.lim || level() !== cam.L || dx > 0 || dy > 0 || dx + w * s < mapC.width || dy + h * s < mapC.height;
   }
   if (redo) { if (C.cv.width !== w || C.cv.height !== h) { C.cv.width = w; C.cv.height = h; }
-    render(C.cv, md); C.key = key; C.cam = { k: S.k, tx: S.tx, ty: S.ty, L: level() }; s = 1; dx = dy = -md; }
+    render(C.cv, md); C.key = key; C.cam = { k: S.k, tx: S.tx, ty: S.ty, L: level() }; s = 1; dx = dy = -md;
+    C.lim = now - camAt < SETTLE ? SLIM : Math.pow(SLIM, (C.stag + 1) / NSTAG); }   // zoom pass: drawn at rest, the next move's first redraw comes at this layer's turn
   C.stale = !redo && !same;
   if (alpha > 0.001) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = Math.min(1, alpha); c.imageSmoothingEnabled = true; c.drawImage(C.cv, dx, dy, w * s, h * s); c.restore(); }
 }
@@ -322,9 +334,24 @@ function renderCtx(tR) { return (cv, md) => { const d = S.dpr, L = level(), Cm =
     o => Cm.belt[o] || Cm.F[o] <= 0 || Cm.P[o] < .02 ? 0 : Cm.P[o], o => (Math.min(CTX_BUCKETS - 1, Math.floor(Cm.F[o] * CTX_BUCKETS)) + 1) / CTX_BUCKETS)); }; }
 // fire: a slice of the rice dot, from 12 o'clock clockwise, = share of its paddy seen burnt. Stamped like the dots: a mask per
 // (radius in 1/8 px, sub-pixel phase, share in 1/48ths), its coverage from 4 x 4 samples a pixel.
-const SECT = [], SQ = 48;
+const SECT = [], SQ = 48, SANG = [];
+// ZOOM PASS (9 Dec): each pixel's 16 samples, once per (radius, phase): the smallest share (in 1/48ths) whose slice covers the sample, by the
+// same test as before (th <= sq / SQ * 2π), 255 outside the disc. A slice mask is then a count, with no atan2: the same pixels, ~20x quicker
+// (sectorOf was 20-35% of the main thread on the zooms with fire). Built at load for every size the talk reaches (prebuild).
+function anglesOf(rq, ph) {
+  const key = rq * 16 + ph; let g = SANG[key]; if (g) return g;
+  const r = rq / RQ, fx = ((ph & 3) + .5) / 4, fy = ((ph >> 2) + .5) / 4, R = Math.ceil(r + 1), n = 2 * R + 1, m = new Uint8Array(n * n * 16), r2 = r * r;
+  for (let v = 0; v < n; v++) for (let u = 0; u < n; u++)
+    for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) { const dx = u - R + (sx + .5) / 4 - fx, dy = v - R + (sy + .5) / 4 - fy, i = (v * n + u) * 16 + sy * 4 + sx;
+      if (dx * dx + dy * dy > r2) { m[i] = 255; continue; } let th = Math.atan2(dx, -dy); if (th < 0) th += 2 * Math.PI;
+      let q = Math.max(0, Math.ceil(th / (2 * Math.PI) * SQ) - 1); while (!(th <= q / SQ * 2 * Math.PI)) q++; m[i] = q; }
+  return (SANG[key] = { R, n, m });
+}
 function sectorOf(rq, ph, sq) {
   const key = (rq * 16 + ph) * (SQ + 1) + sq; let s = SECT[key]; if (s) return s;
+  if (!sectorOf.old) { const { R, n, m } = anglesOf(rq, ph), a = new Uint8Array(n * n);
+    for (let p = 0, i = 0; p < n * n; p++) { let hit = 0; for (const e = i + 16; i < e; i++) if (m[i] <= sq) hit++; a[p] = Math.round(hit / 16 * 255); }
+    return (SECT[key] = { R, n, a }); }
   const r = rq / RQ, fx = ((ph & 3) + .5) / 4, fy = ((ph >> 2) + .5) / 4, R = Math.ceil(r + 1), n = 2 * R + 1, a = new Uint8Array(n * n), amax = sq / SQ * 2 * Math.PI, r2 = r * r;
   for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) { let hit = 0;
     for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) { const dx = u - R + (sx + .5) / 4 - fx, dy = v - R + (sy + .5) / 4 - fy;
@@ -371,7 +398,12 @@ function drawIntro(c, now) {
   c.setTransform(d * k, 0, 0, d * k, d * S.tx, d * S.ty);              // map mm from here
   const big = new Path2D(); big.rect(-20000, -20000, 40000, 40000);
   const outP = new Path2D(); outP.addPath(big); outP.addPath(PJP.punjab); c.fillStyle = `rgba(0,0,0,${TU.pjDimP})`; c.fill(outP, "evenodd");   // outside Punjab
+  // ZOOM PASS (9 Dec): the darkening outside India arrives with the Punjab photos (saX), late on belt → Punjab. This layer's India outline
+  // stops at straight lines just beyond the Punjab view, so seen from the wide belt view its darkening showed as dark rectangles.
+  // Back (Punjab → belt) and at rest it is as before: saX and 1 - pre run together there.
+  c.globalAlpha = S.t.intro * Math.min(1 - S.t.pre, S.t.saX);
   const outI = new Path2D(); outI.addPath(big); outI.addPath(PJP.india); c.fillStyle = `rgba(0,0,0,${TU.pjDimI})`; c.fill(outI, "evenodd");   // outside India
+  c.globalAlpha = a;
   const hk = `${TU.pjHatchA}|${TU.pjHatchSp}|${TU.pjAreaCol}|${d}`;      // the 11 blocks' hatch
   if (!hatchPat || hatchPat.k !== hk) { const sp = TU.pjHatchSp, h = document.createElement("canvas"); h.width = h.height = sp * d; const hc = h.getContext("2d");
     hc.strokeStyle = rgba(hex(TU.pjAreaCol, [255, 255, 255]), TU.pjHatchA); hc.lineWidth = d; hc.beginPath(); hc.moveTo(0, sp * d); hc.lineTo(sp * d, 0); hc.stroke();
@@ -467,6 +499,7 @@ function punjabView() {
 }
 // one continuous flight: scale in log space, the centre with it (no swing), 5 s, nothing can be clicked meanwhile
 function flyLong(to, ms, done) {
+  stopCam();                                         // HOOK COPY (10 Dec): a new flight replaces any camera move under way
   const k0 = S.k, k1 = to.k, c0 = [(MW / 2 - S.tx) / k0, (MH / 2 - S.ty) / k0], c1 = [(MW / 2 - to.tx) / k1, (MH / 2 - to.ty) / k1];
   S.flight = { t0: performance.now(), ms, k0, k1, c0, c1, done }; dirty = true;
 }
@@ -487,7 +520,7 @@ function drawMap(now = performance.now()) {
   const c = mctx, d = S.dpr; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, MW, MH);
   bctx.setTransform(d, 0, 0, d, 0, 0); bctx.clearRect(0, 0, MW, MH);
   // the satellite and the water: four large images and ~3,000 lines cost ~35 ms a frame, so both are kept and moved like the dots
-  if (S.base !== "paper") for (const [C, set, a] of [[C_SA, "india", S.t.saI], [C_SAB, "belt", S.t.saB], [C_SAT, "exhibition", 1 - S.t.pre]]) {   // HOOK COPY: India, the belt, then the exhibition's own
+  if (S.base !== "paper") for (const [C, set, a] of [[C_SA, "india", S.t.saI], [C_SAB, "belt", S.t.saB], [C_SAT, "exhibition", S.t.saX]]) {   // HOOK COPY: India, the belt, then the exhibition's own
     if (a <= 0.001) { C.stale = C.fast = false; continue; }
     const fast = now - camAt < SETTLE; if (C.fast && !fast) C.key = null;           // drawn fast while moving: redraw at full quality once the camera rests
     cached(C, ["sat", set, TU.satA, satN, MW, MH, d].join("|"), onLayer((g, md) => { g.setTransform(d, 0, 0, d, md, md); drawBase(g, set, fast); C.fast = fast; }), bctx, a, now); }
@@ -496,7 +529,7 @@ function drawMap(now = performance.now()) {
   if (la > 0.001 && WP && S.base !== "paper") cached(C_WATER, ["water", TU.lcWater, TU.lwCanal, TU.lwRiver, TU.lwDrain, TU.lwStream, TU.laWater, MW, MH, d].join("|"),
     onLayer((g, md) => drawWater(g, 1, md)), bctx, la, now); else C_WATER.stale = false;
   drawBorders(bctx, la * S.t.border);
-  const tR = S.t.rice, tF = level() >= 4 ? 0 : S.t.fire, fy = fireYear(S.year);     // fire only at 400 m dots or finer
+  const tR = S.t.rice, tF = level() >= 4 && !STEPS[S.step].fireAll ? 0 : S.t.fire, fy = fireYear(S.year);     // fire only at 400 m dots or finer (HOOK COPY: but at any zoom on "On the ground")
   if (tR > 0.001) {                               // rice; the surroundings in grey, fading with it when it becomes a ghost
     cached(C_CTX, gridKey("ctx", tR.toFixed(3), TU.ctxCol), renderCtx(tR), c, TU.ctxA * (1 - 0.6 * S.t.gRice), now);
     cached(C_RICE, gridKey("rice", tR.toFixed(3), TU.riceCol), renderRice(tR), c, TU.riceA - (TU.riceA - TU.ghost) * S.t.gRice, now);
@@ -512,18 +545,20 @@ function drawMap(now = performance.now()) {
   if (S.t.wells > 0.01) {
     c.save(); c.globalAlpha = S.t.wells;
     const plumb = S.t.section > 0.5, dk = S.base === "dark", WL = dk ? [255, 255, 255] : COL.navy;
-    const rows = plumb ? sectionRows() : [], inRows = new Map(rows.map(r => [r.w, r]));
-    for (const w of W) {                         // wells not in the section: a small faint point, for reference
+    // HOOK COPY (Round 2, 10 Dec): without the section panel the rings are the section page's 15 wells (FLIP_DATA), and nothing else is drawn
+    // (no faint points), so every mark on the map has a well to land on in the flip. S.noRings: the flip takes the rings off its snapshot.
+    const rows = plumb ? sectionRows() : flipRows(), inRows = new Map(rows.map(r => [r.w, r]));
+    if (plumb) for (const w of W) {                         // wells not in the section: a small faint point, for reference
       if (inRows.has(w)) continue; const x = S.tx + w.x * S.k, y = S.ty + w.y * S.k; if (x < -10 || x > MW + 10 || y < -10 || y > MH + 10) continue;
       c.fillStyle = rgba(WL, S.hw === w ? .9 : .35); c.beginPath(); c.arc(x, y, 1.6, 0, 6.2832); c.fill();
     }
-    for (const r of rows) {                      // wells in the section: a solid leader straight across to the panel, at the well's own height
+    if (plumb) for (const r of rows) {           // wells in the section: a solid leader straight across to the panel, at the well's own height
       const hot = S.hw === r.w; c.strokeStyle = rgba(hot ? COL.red : WL, hot ? 1 : TU.leadA); c.lineWidth = hot ? Math.max(1.4, TU.leadW + .6) : TU.leadW;
       const e0 = ringR(r.d - r.b);
       c.beginPath(); if (S.sec === "bottom") { c.moveTo(r.x, r.y + e0); c.lineTo(r.x, edgeY()); } else { c.moveTo(r.x + e0, r.y); c.lineTo(edgeX(), r.y); } c.stroke();
     }
-    for (const r of rows) {                      // ring: area grows with the measured fall since 2013; the rice shows through it
-      const hot = S.hw === r.w, rr = ringR(r.d - r.b), fell = r.d >= r.b;
+    if (!S.noRings) for (const r of rows) {      // ring: area grows with the measured fall since 2013; the rice shows through it
+      const hot = S.hw === r.w, rr = r.rr || ringR(r.d - r.b), fell = r.rr || r.d >= r.b;   // r.rr: the last screen's one size (HOOK COPY)
       c.strokeStyle = dk ? "rgba(0,0,0,.55)" : rgba(COL.paper, .8); c.lineWidth = hot ? 4.6 : 3.8; c.beginPath(); c.arc(r.x, r.y, rr, 0, 6.2832); c.stroke();
       c.strokeStyle = rgba(fell ? FALL : RISE); c.lineWidth = hot ? TU.ringW + .8 : TU.ringW; c.beginPath(); c.arc(r.x, r.y, rr, 0, 6.2832); c.stroke();
       c.fillStyle = rgba(WL); c.beginPath(); c.arc(r.x, r.y, 1.8, 0, 6.2832); c.fill();
@@ -553,6 +588,13 @@ function sectionRows() {
   const lo = S.sec === "bottom" ? 0 : SEC_HEAD + 6, hi = S.sec === "bottom" ? SW - 4 : SH - 8;
   return rows.filter(r => r.ra >= lo && r.ra <= hi);
 }
+// HOOK COPY (Round 2, 10 Dec, Krishna): the last screen's rings are the section page's 15 wells (FLIP_DATA, matched by CGWB code), all one
+// size: they mark where the section's wells are, and the section shows the fall. (The map's 2013 rule can't size them: only 8 of the 15 were
+// read in 2013 and again since 2021.) RING_ONE: the median radius of the 19 rings the step drew before (13.0 px at ringK 1).
+const FLIPW = typeof FLIP_DATA !== "undefined" ? FLIP_DATA.wells.map(f => W.find(q => q.code === f.code)).filter(Boolean) : [];
+const RING_ONE = 13;
+function flipRows() { return FLIPW.map(w => ({ w, x: S.tx + w.x * S.k, y: S.ty + w.y * S.k, rr: RING_ONE * TU.ringK })); }
+const ringOf = code => FLIPW.some(w => w.code === code) ? { r: RING_ONE * TU.ringK, col: [...FALL], w: TU.ringW } : null;
 const medOf = v => { const a = [...v].sort((x, y) => x - y), m = a.length >> 1; return a.length ? (a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2) : null; };
 function wrapText(c, txt, x, y, maxW, lh) {
   const words = txt.split(" "), lines = []; let line = "";
@@ -622,15 +664,21 @@ function placeLines() { const tr = `translate(${S.tx},${S.ty}) scale(${S.k})`, a
 let labHTML = "";
 function placeLabels() {
   const g = $("labels"); let h = "";
-  if (S.t.intro <= 0.5) {
-    const add = (x, y, s, cls, anchor, key) => { const o = LOFF(key); x += o.dx * S.k; y += o.dy * S.k;
-      h += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" class="${cls}" data-k="${escH(key)}">${escH(TXT(key, s))}</text>`; };
+  // SMOOTHNESS (10 Dec, Round 2 Part 2): labels used to appear and vanish whole (at the title look's midpoint, at zoom 1.6 for the towns, at
+  // the water layer's midpoint for the volumes, and at the screen edge). They now fade over the same thresholds, and a label whose mark has
+  // left the screen is kept while it is within a screen of it (EDGE), so it slides off as the map does. At rest each label is as before.
+  const cl = v => Math.max(0, Math.min(1, v)), la = cl((0.6 - S.t.intro) / 0.2), EDGE = Math.max(MW, MH);   // a screen beyond each edge: off-screen labels are clipped, never seen
+  const inV = (x, y) => x > -EDGE && x < MW + EDGE && y > -EDGE && y < MH + EDGE;
+  if (la > 0.005) {
+    const add = (x, y, s, cls, anchor, key, a = 1) => { const o = LOFF(key); x += o.dx * S.k; y += o.dy * S.k; a *= la;
+      h += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" class="${cls}" data-k="${escH(key)}"${a < 0.995 ? ` style="opacity:${a.toFixed(2)}"` : ""}>${escH(TXT(key, s))}</text>`; };
+    const va = cl((S.t.extract - 0.3) / 0.4), ta = cl((S.k - 1.6) / 0.25);   // towns: from zoom 1.6 as before, full by 1.85
     for (const b of BL) {
-      const x = S.tx + b.cx * S.k, y = S.ty + b.cy * S.k; if (x < 0 || x > MW || y < 0 || y > MH) continue;
+      const x = S.tx + b.cx * S.k, y = S.ty + b.cy * S.k; if (!inV(x, y)) continue;
       add(x, y, b.name, "blk", "middle", "blk:" + b.name);
-      if (S.t.extract > 0.5) { const s = stageOf(b, S.year); add(x, y + 14, s == null ? "not assessed" : `${Math.round(excessHam(b, S.year) / UNIT_HAM)} million m³`, "pct", "middle", "val:" + b.name); }
+      if (va > 0.005) { const s = stageOf(b, S.year); add(x, y + 14, s == null ? "not assessed" : `${Math.round(excessHam(b, S.year) / UNIT_HAM)} million m³`, "pct", "middle", "val:" + b.name, va); }
     }
-    if (S.k > 1.6) for (const p of D.places) { const x = S.tx + p.x * S.k, y = S.ty + p.y * S.k; if (x < 0 || x > MW || y < 0 || y > MH) continue; add(x + 5, y - 5, p.name, "town", "start", "town:" + p.name); }
+    if (ta > 0.005) for (const p of D.places) { const x = S.tx + p.x * S.k, y = S.ty + p.y * S.k; if (!inV(x, y)) continue; add(x + 5, y - 5, p.name, "town", "start", "town:" + p.name, ta); }
   }
   if (h !== labHTML) { g.innerHTML = h; labHTML = h; }
 }
@@ -647,17 +695,46 @@ function tween(obj, key, to, ms = 900) { anim.push({ obj, key, from: obj[key], t
 function frame(now) {
   stepFlight(now);
   for (let a = anim.length - 1; a >= 0; a--) { const q = anim[a], u = Math.min(1, (now - q.t0) / q.ms); q.obj[q.key] = q.from + (q.to - q.from) * ease(u); if (u >= 1) anim.splice(a, 1); dirty = true; }
+  stepPhoto();
   const ck = S.k + "," + S.tx + "," + S.ty; if (ck !== camKey) { camKey = ck; camAt = now; }
   if (!dirty && now - camAt >= SETTLE && CACHES.some(C => C.stale || C.fast)) dirty = true;   // C.fast: a satellite layer drawn while moving (HOOK COPY)
   if (dirty) { dirty = false; drawMap(now); drawSection(); placeLines(); placeLabels(); placeCall(); }
   requestAnimationFrame(frame);
 }
-function setLayer(id, v) { S.on[id] = v; tween(S.t, id, v ? 1 : 0, id === "extract" ? 1400 : 900); renderLegend(); if (id === "section") setPanel(v, !S.inStep); }
+function setLayer(id, v) { S.on[id] = v; tweenOnly(S.t, id, v ? 1 : 0, (id === "extract" ? 1400 : 900) * (S.inStep ? S.pace || 1 : 1)); renderLegend(); if (id === "section") setPanel(v, !S.inStep); }
 function setPanel(v, moveCam) {
-  document.body.classList.toggle("panel-off", !v); tween(S.t, "pan", v ? 1 : 0, 900);
+  document.body.classList.toggle("panel-off", !v); tweenOnly(S.t, "pan", v ? 1 : 0, 900);
   if (moveCam) { const d = (v ? -1 : 1) / 2; if (S.sec === "bottom") tween(S, "ty", S.ty + d * SH, 900); else tween(S, "tx", S.tx + d * SW, 900); }
 }
-function flyTo(v, ms = 1400) { tween(S, "k", v.k, ms); tween(S, "tx", v.tx, ms); tween(S, "ty", v.ty, ms); }
+function flyTo(v, ms = 1400) { stopCam(); tween(S, "k", v.k, ms); tween(S, "tx", v.tx, ms); tween(S, "ty", v.ty, ms); }
+// HOOK COPY (10 Dec): with the grain steps, one key can start a move while another runs; tween() keeps both, and the older one wins each
+// frame, so these clear the old one first: stopCam (any flight or camera tween), tweenOnly (one value)
+function stopCam() { S.flight = null; for (let i = anim.length - 1; i >= 0; i--) if (anim[i].obj === S) anim.splice(i, 1); }
+// SMOOTHNESS (10 Dec, Round 2 Part 2): the satellite images hand over without a dark gap. They are drawn India (saI), the belt (saB), then
+// the exhibition's (1 - pre). Before, the two crossing images faded together and the screen went dark between them (mid-flight from India to
+// the belt, the corner outside the belt image went black). Now only the upper image fades, in or out; the lower one is switched where the
+// upper one hides it: on at the press when it is coming in, off at the landing when it is going. Checked at 1536 x 864: at the belt and the
+// Punjab views the upper image hides the lower one entirely (0 pixels differ). pre itself still fades as before (it also drives other layers).
+function satHandover(sc, ms, land) {
+  clearTimeout(S.satT); const held = {}, moves = k => Math.abs(sc[k] - S.t[k]) > 1e-3;
+  for (const [k, up] of [["saI", ["saB", "saX"]], ["saB", ["saX"]]]) {
+    const to = sc[k], from = S.t[k];
+    if (!moves(k) || !up.some(moves)) { tweenOnly(S.t, k, to, ms); continue; }   // nothing above it changes: it fades itself
+    if (to > from) tweenOnly(S.t, k, to, 1); else { tweenOnly(S.t, k, from, 1); held[k] = to; } }
+  if (Object.keys(held).length) S.satT = setTimeout(() => { for (const k in held) tweenOnly(S.t, k, held[k], 1); }, land + 60);
+}
+const SATK = { saI: 1, saB: 1 };
+// ZOOM PASS (9 Dec, Krishna: "only the photos"): belt → Punjab, the Punjab view's photos fade in only once they fill the screen. Before, they
+// faded in on a clock (the first 60% of the 2.6 s flight), while the camera, easing in, had done only ~20% of its zoom: they arrived as darker
+// rectangles over the wide belt photo. Now their opacity follows the zoom, over its last 14% (they cover ~96% of the screen at 86%, all of it
+// at 92%, at 1536 x 864), the mirror of the way back. Only the photos: the Punjab dots, outline and labels keep their timing (pre).
+const LATE_Z = 0.86;
+function photoLate() { const f = S.flight; if (!f) return; tweenOnly(S.t, "saX", S.t.saX, 1); S.xLate = { f, a0: S.t.saX }; }
+function stepPhoto() { const x = S.xLate; if (!x) return; const f = x.f;
+  const z = Math.log(S.k / f.k0) / Math.log(f.k1 / f.k0), u = Math.max(0, Math.min(1, (z - LATE_Z) / (1 - LATE_Z)));
+  S.t.saX = x.a0 + (1 - x.a0) * u * u * (3 - 2 * u);
+  if (S.flight !== f) { S.xLate = null; if (S.t.saX < 1) tweenOnly(S.t, "saX", 1, 400); } }   // landed (or the flight was stopped): finish
+function tweenOnly(obj, key, to, ms) { for (let i = anim.length - 1; i >= 0; i--) if (anim[i].obj === obj && anim[i].key === key) anim.splice(i, 1); tween(obj, key, to, ms); }
 
 // ---------- the menu's layer switches ----------
 function icon(kind) {                               // white on the dark drawer (2 Dec)
@@ -756,6 +833,19 @@ const capGlyph = (kind) => ({
 const assessTxt = Y => { const a = D.years_assess.filter(y => y <= Y).pop(); return a ? `${a - 1}–${String(a).slice(2)}` : "none"; };
 const unitTotal = Y => BL.reduce((s, b) => s + Math.round((excessHam(b, Y) || 0) / UNIT_HAM), 0);
 const STEPS = [
+  // HOOK COPY (10 Dec, agreed with Krishna in the hub: notes/hook_changes_2026-12-10.md): the belt and Punjab are steps, grouped "The grain",
+  // in the step layout (tabs top left, card bottom left, no left dimming, the map centred as on the crop step). Their maps are drawn as before
+  // (drawSA, drawIntro); scene says which (SCENE). Their words are those on screen on 9 Dec; Punjab's card loses the title page's own lines.
+  { id: "belt", g: "The grain", k: "The belt", kick: "Punjab and Haryana", h: "The Green Revolution belt", scene: "belt",
+    p: () => "India grew 108 million tonnes of grain in 1970–71 and 358 million in 2024–25. Punjab and Haryana supplied about three of every four tonnes of the wheat the government bought in 2024–25.",
+    p2: "<b>Punjab 124 lakh tonnes, Haryana 71,</b> of 262 lakh tonnes bought across India.",
+    src: "Source: Foodgrains: Ministry of Agriculture via RBI Handbook of Statistics, Table 16 (31 Jul 2026). Wheat: PIB, procurement RMS 2024–25 as of 24 May 2024, via the press (to verify): Punjab 124.26 + Haryana 71.49 of 262.48 lakh tonnes (75%).",
+    on: { lines: 1 }, dim: 0, border: 1, year: 2026 },
+  // 10 Dec (Krishna's brief): kick, h, p, src rewritten ("The land of five rivers"); numbers from FACT_SHEET (Punjab 50,362 km², ~1.5%; rice
+  // to the central pool 2023–24, 124.14 lakh t, PIB; the "land of five rivers" row). Everything else on the step as before.
+  { id: "punjab", g: "The grain", k: "Punjab", kick: "Punjab, India", h: "The land of five rivers", scene: "punjab",
+    p: () => "Punjab is about 1.5% of India's land, yet it gave almost a quarter of the rice the government procured in 2023–24: 124 lakh tonnes. Its name means “five waters”, after the rivers of the undivided Punjab; three of them flow through the state today.",
+    src: "Area: 50,362 km², about 1.5% of India (state profiles). Rice: central pool procurement, 2023–24, 124.14 lakh t (PIB).", on: { lines: 1 }, dim: 0, border: 1, year: 2026 },
   // Krishna, 4 Dec: Ground and Rice merged into one step (the talk's step 4, Sangrur–Barnala): the flight lands on the ground, then the rice
   // arrives on it (later: after LATER_MS the rice fades in, the satellite dims and the state borders fade, as the old Rice step had them).
   { id: "blocks", g: "The crop", k: "Sangrur–Barnala", h: "Four-fifths of it is paddy",
@@ -770,31 +860,39 @@ const STEPS = [
     p: () => `Each ${capGlyph("fire")} ember slice is the share of a dot's paddy that Sentinel-2 saw freshly burnt, season 2026 (to 27 Nov): <b>${fmt(T.burnt26)} ha</b> across the belt; ${fmt(T.burnt22)} ha in 2022. A floor, not a total. Shown: the 22 × 13 km with the most burning, mostly ${T.fireBlock.name}; each dot 200 m.`,
     src: "Sentinel-2 burn scars, our method (20 m), checked blind (93.5%). Scars fade in about three days; smoke and cloud hide some.",
     on: { lines: 1, rice: 1, fire: 1 }, fig: "fire", ghost: { rice: 1 }, dim: 1, year: 2026, view: "fire", call: "fire" },   // fire is the figure; rice the reference
-  // HOOK COPY (9 Dec, Krishna): the talk ends on the wells; → on this step flips the map into the soil section (flip_canvas.js)
-  { id: "wells", g: "The water", k: "Underground", h: "Where the red goes: down",
-    p: () => { const r = sectionRows(), a = medOf(r.map(q => q.b)), z = medOf(r.map(q => q.d)), f = medOf(r.map(q => q.d - q.b));
-      return r.length ? `The ${r.length} wells read in 2013 and again in ${wellWinTxt(S.year)} (the latest readings: none after January 2024). Each ${capGlyph("ring")} ring's size is how far the water fell; its line runs to the section on the right. Median <b>${a.toFixed(1)} m</b> down in 2013, <b>${z.toFixed(1)} m</b> at the latest reading: a fall of <b>${f.toFixed(1)} m</b>.` : `No well read in both 2013 and ${wellWinTxt(S.year)} in view.`; },
-    src: "CGWB and state monitoring wells (India Data Portal), pre-monsoon where a well has two or more readings; none after Jan 2024.",
-    on: { lines: 1, rice: 1, extract: 1, wells: 1, section: 1 }, fig: "wells", ghost: { rice: 1, units: 1 }, dim: 1, year: 2026, view: "belt", call: "well" },
+  // HOOK COPY (9 Dec, Krishna): the talk ends on the wells; → on this step flips the map into the soil section (flip_canvas.js).
+  // Round 2 (10 Dec, Krishna, hub; notes/hook_changes_2026-12-10.md): "On the ground": the red dots, the ember slices and the rings at once,
+  // the rice as the ghost, the belt camera; no section panel and no lines; rings only for the 15 wells the section draws (FLIP_DATA), so
+  // nothing vanishes in the flip, all one size (Krishna: the section shows the fall); no depth numbers on screen (no callout: its text carried
+// one). fireAll: the ember slices at any zoom.
+  { id: "wells", g: "The ground", k: "On the ground", h: "Pumped, burnt, drawn down",
+    p: () => "All of it on one ground. Each red dot is one million m³ pumped in a year beyond what the ground gives back; each ember slice is paddy Sentinel-2 saw freshly burnt in the 2026 season, a floor, not a total; each ring marks one of the 15 monitoring wells drawn in the section that follows.",
+    src: "Water: CGWB assessment 2025–26 (INGRES). Burn scars: Sentinel-2, our method (20 m), checked blind (93.5%). Wells: CGWB and state monitoring wells (India Data Portal), pre-monsoon; none after Jan 2024.",
+    on: { lines: 1, rice: 1, extract: 1, fire: 1, wells: 1 }, fig: "wells", ghost: { rice: 1 }, dim: 1, year: 2026, view: "belt", fireAll: 1, flipWells: 1 },
   { id: "explore", g: "Explore", k: "Explore", h: "One ground, every layer",
     p: () => `Rice, the water it takes, the ground it drains and the fire it ends in. Hover any dot or well for its values and sources; zoom in to 200 m dots; the menu (bottom left) holds the year and the layers.`,
     src: "Sources as in each step. Different years, layered: rice 2021; water 2025–26 (CGWB); wells to Jan 2024, the latest; fire, the 2026 season.",
-    on: ALL, ghost: { rice: 0.5 }, dim: 1, year: 2026, view: "belt" },
+    on: ALL, ghost: { rice: 0.5 }, dim: 1, year: 2026, view: "belt", notab: 1 },   // HOOK COPY (10 Dec): no tab; the bar ends on The water (E still opens it)
 ];
+// HOOK COPY (10 Dec): what the map draws on the title screen (India) and the two grain steps; every other step draws the exhibition's map
+const SCENE = { title: { intro: 1, pre: 1, saI: 1, saB: 0, saX: 0 }, belt: { intro: 1, pre: 1, saI: 0, saB: 1, saX: 0 }, punjab: { intro: 1, pre: 0, saI: 0, saB: 0, saX: 1 }, map: { intro: 0, pre: 0, saI: 0, saB: 0, saX: 1 } };
+// HOOK COPY (Round 2, 10 Dec): every screen but the title is numbered, out of the steps with a tab (6; Explore has none): "The crop · 3 / 6"
+const TABSTEPS = STEPS.filter(q => !q.notab);
 function renderNav() {
   const nav = $("stepnav"); if (!nav) return; nav.hidden = false;
+  const bs = nav.querySelectorAll("button[data-i]"); if (bs.length) { bs.forEach(b => b.classList.toggle("on", +b.dataset.i === S.step)); return; }   // SMOOTHNESS (10 Dec): the highlight fades across (0.3 s); the tabs are built once
   // HOOK COPY (9 Dec): tabs grouped only where neighbouring steps share a group, so the tabs read in the talk's order (The water comes twice)
-  const groups = []; STEPS.forEach((st, i) => { let g = groups[groups.length - 1]; if (!g || g.g !== st.g) groups.push(g = { g: st.g, items: [] }); g.items.push([i, st.k]); });
+  const groups = []; STEPS.forEach((st, i) => { if (st.notab) return; let g = groups[groups.length - 1]; if (!g || g.g !== st.g) groups.push(g = { g: st.g, items: [] }); g.items.push([i, st.k]); });
   nav.innerHTML = groups.map(g => `<div class="grp"><div class="gk" data-g="${g.g}">${g.g}</div><div class="gi">${g.items.map(([i, k]) => `<button data-i="${i}" class="${i === S.step ? "on" : ""}">${k}</button>`).join("")}</div></div>`).join("") +
     `<div class="hint">← → steps</div>`;
   nav.querySelectorAll("button").forEach(b => b.onclick = () => goStep(+b.dataset.i));
 }
 function renderCap() {
   const cap = $("cap"); if (!cap) return; const last = S.step === STEPS.length - 1; cap.hidden = last; if (last) return;   // Explore: the key alone (Krishna, 2 Dec)
-  const st = STEPS[S.step];
-  cap.innerHTML = `<div class="kicker">${st.g} · ${S.step + 1} / ${STEPS.length}</div><h2>${st.h}</h2><p>${st.p()}</p><div class="src">${st.src}</div>
-    <div class="nav"><button class="back" ${S.step ? "" : "disabled"}>← Back</button><button class="next">Next →</button></div>`;
-  cap.querySelector(".back").onclick = () => goStep(S.step - 1); cap.querySelector(".next").onclick = () => S.step === LAST ? HOOK({ next: 1 }) : goStep(S.step + 1);   // HOOK COPY
+  const st = STEPS[S.step], kick = `${st.kick || st.g} · ${TABSTEPS.indexOf(st) + 1} / ${TABSTEPS.length}`;   // HOOK COPY (10 Dec): the grain steps carry their own kicker; Round 2: numbered
+  cap.innerHTML = `<div class="kicker">${kick}</div><h2>${st.h}</h2><p>${st.p()}</p>${st.p2 ? `<p>${st.p2}</p>` : ""}${st.src ? `<div class="src">${st.src}</div>` : ""}
+    <div class="nav"><button class="back">← Back</button><button class="next">Next →</button></div>`;
+  cap.querySelector(".back").onclick = () => S.step === 0 ? showIntro() : goStep(S.step - 1); cap.querySelector(".next").onclick = () => S.step === LAST ? HOOK({ next: 1 }) : goStep(S.step + 1);   // HOOK COPY: back from the belt = the title screen
 }
 // a callout pinned to one mark, the moment its layer arrives (Drought Interfaces)
 function callAnchor(kind) {
@@ -818,102 +916,132 @@ function placeCall() {
       const bx = Math.min(edgeX() - 250, x + 46) + o.x * ok, by = y - (9 + 13.5 * 1.38 / 2 * K), left = bx + bw / 2 < x, ex = left ? bx + bw : bx, lc = TU.callLineC, lw = TU.callLineW;
       h = `<svg class="cl" width="${MW}" height="${MH}"><line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${y.toFixed(1)}" style="stroke:${lc};stroke-width:${lw}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" style="stroke:${lc}"/></svg>` +
         `<div class="cb${left ? " left" : ""}" data-k="${st.call}" style="left:${bx.toFixed(1)}px;top:${by.toFixed(1)}px">${TXT("call:" + st.call, A.t)}</div>`; } }
-  if (h !== callHTML) { el.innerHTML = h; callHTML = h; } el.hidden = !h;
+  if (h && h !== callHTML) { el.innerHTML = h; callHTML = h; } el.hidden = false; el.classList.toggle("off", !h);   // SMOOTHNESS (10 Dec): fades out (0.25 s, the last place kept) and in (0.4 s)
 }
-function showIntro() {
-  goStep(0); clearTimeout(S.laterT); S.flight = null;
-  for (let i = anim.length - 1; i >= 0; i--) if (anim[i].obj === S || anim[i].key === "intro") anim.splice(i, 1);   // no camera move: the title page sits on Punjab
-  if (PJ) { Object.assign(S, punjabView()); S.t.intro = 1; }
-  S.pre = PRE.length; S.t.pre = S.t.saI = S.t.saB = 0; preCard(PRE.length); clearTimeout(goPre.t); for (const b of ["preBox", "introBox"]) $(b).style.opacity = "";   // HOOK COPY: the title page itself
-  $("intro").hidden = false; $("intro").classList.remove("flying"); document.body.classList.add("intro"); dirty = true;
+// HOOK COPY (10 Dec, Krishna): the title screen is India, the only screen in the title-page layout (left dimming, the card on the left).
+// showIntro: to it (a flight back from the belt; at load, at once). leaveTitle: → on it; the layout switches, once, to the steps', and the
+// camera flies to the belt. Underneath, the steps' state is the belt's (lines on, nothing else), as under the old title page.
+function showIntro(instant) {
+  goStep(0, false, { cam: false }); clearTimeout(S.laterT);
+  const el = $("intro"), v = PRE[0].view(), sc = SCENE.title, fly = TU.preFly || 2600;
+  S.pre = 0; preCard(0); el.hidden = false; document.body.classList.add("intro"); document.body.classList.remove("grain");
+  clearTimeout(showIntro.t);
+  if (instant) { stopCam(); clearTimeout(S.satT); Object.assign(S.t, sc); Object.assign(S, v); el.classList.remove("flying"); dirty = true; return; }
+  el.classList.add("flying"); showIntro.t = setTimeout(() => el.classList.remove("flying"), fly * (TU.preCardAt || 0.58));   // the card and the dimming come in as the camera lands
+  for (const k in sc) if (!SATK[k]) tweenOnly(S.t, k, sc[k], fly * (TU.preFade || 0.6));
+  satHandover(sc, fly * (TU.preFade || 0.6), fly);
+  flyLong(v, fly);
 }
-function hideIntro(to) {
-  if (!PJ || S.flight) { $("intro").hidden = true; document.body.classList.remove("intro"); goStep(to); return; }
-  $("intro").classList.add("flying");             // the card fades; the page stays covered, so nothing can be clicked during the flight
-  FIT = fitSite(); tween(S.t, "intro", 0, 4200);
-  flyLong(FIT, 5000, () => { $("intro").hidden = true; $("intro").classList.remove("flying"); document.body.classList.remove("intro"); goStep(to); });
+function leaveTitle() {
+  const el = $("intro"); clearTimeout(showIntro.t); el.classList.add("flying"); document.body.classList.add("swap", "swapnav"); document.body.classList.remove("intro");   // the card and the dimming fade (0.7 s); the tabs, caption and key come in as the camera lands (smoothness, 10 Dec)
+  showIntro.t = setTimeout(() => { el.hidden = true; el.classList.remove("flying"); S.pre = PRE.length; preCard(PRE.length); }, 700);
+  goStep(0, false, { from: "title" });
 }
 let idleT = null; const IDLE_MS = 90000;           // the exhibition: 90 s without a touch returns to the title page
 // Presenter mode (Krishna, 4 Dec: one story, two modes): ?talk in the URL, or the P key. No idle reset; the keys are the same in both modes
 // (→ / Page Down = next, ← / Page Up = back: what a clicker sends; on the title page → is Begin, and ← on the first step returns to it).
 // HOOK COPY (9 Dec, Krishna): this folder is the talk's copy of the exhibition map (web/layers), shown by the hook after its slide 2.
-// Changes from the exhibition map: always presenter mode (no idle reset, P does nothing); India and the belt before the title page (PRE);
-// the wells are the last step, and → there flips the map into the soil section (flip_canvas.js); each view keeps its own satellite layer
+// Changes from the exhibition map: always presenter mode (no idle reset, P does nothing); the title screen is India (PRE; 10 Dec), then the
+// belt and Punjab as steps ("The grain"; no Punjab title page, no Begin / Skip, no Explore tab); the wells are the last step, and → there flips the map into the soil section (flip_canvas.js); each view keeps its own satellite layer
 // (drawBase). All marked HOOK COPY. Inside a parent page, ← on India and → on the last step are posted to it instead.
 const HOOK = msg => { if (window.parent !== window) return window.parent.postMessage(Object.assign({ hookMap: 1 }, msg), "*");
   if (msg.next) { if (HOOK.going) return; HOOK.going = true;
-    if (window.flipToSectionCanvas && typeof FLIP_DATA !== "undefined") return window.flipToSectionCanvas().catch(() => { location.href = "../../section/index.html"; });   // the wells flip into the section
-    document.body.style.transition = "opacity .5s"; document.body.style.opacity = 0; setTimeout(() => { location.href = "../../section/index.html"; }, 500); } };   // fallback if the flip cannot run: a plain fade to the section
+    if (window.flipToSectionCanvas && typeof FLIP_DATA !== "undefined") return window.flipToSectionCanvas().catch(() => { location.href = "../../section/smoke_page.html"; });   // the wells flip into the section
+    document.body.style.transition = "opacity .5s"; document.body.style.opacity = 0; setTimeout(() => { location.href = "../../section/smoke_page.html"; }, 500); } };   // fallback if the flip cannot run: a plain fade to the section
 const LAST = STEPS.findIndex(q => q.id === "wells");   // HOOK COPY (9 Dec): the talk's last step, the wells; → there goes to the soil section
-// HOOK COPY (9 Dec, Krishna: "India + belt in the map"): the talk opens on two views before the title page, in the title page's grammar:
-// India (hook slide 1's words), then the Green Revolution belt (hook slide 2's). → / ← move through India, the belt, Punjab (the title page), then the steps.
+// HOOK COPY (10 Dec, Krishna, hub): the title screen, India (screen 1). Round 2: the kicker INDIA (white), SHIFTING GROUND (the map's red),
+// the subtitle (the poster's wording, white), then the poster's credit lines plus the review's (white) where the two numbers were (the
+// numbers are spoken now); no source. Sizes: Tune → Text → Title screen. Camera: the whole country, 10% tighter than on 9 Dec.
+// (9 Dec: the talk opened on India and the belt before the Punjab title page; the belt and Punjab are steps now, in STEPS.)
 const PRE = SA ? [
-  { kick: "India", h: "Shifting Ground", I: 1, B: 0, view: () => preView(0, SA.india_bbox, 1.04),
-    p: ["More than two in five of India's workers (43.0%) work in agriculture. It makes under a fifth of the economy's value (17.9%)."],
-    src: "Workers: MoSPI, PLFS Annual Report 2025 (Jan–Dec 2025), usual status; a share of workers, not of the population. Value: NSO, gross value added at current prices, 2024–25 (provisional), via RBI Handbook of Statistics, Table 3. Different surveys and years." },
-  { kick: "Punjab and Haryana", h: "The Green Revolution belt", I: 0, B: 1, view: () => preView(1, SA.belt_bbox, 1.7),
-    p: ["India grew 108 million tonnes of grain in 1970–71 and 358 million in 2024–25. Punjab and Haryana supplied about three of every four tonnes of the wheat the government bought in 2024–25.",
-        "<b>Punjab 124 lakh tonnes, Haryana 71,</b> of 262 lakh tonnes bought across India."],
-    src: "Foodgrains: Ministry of Agriculture via RBI Handbook of Statistics, Table 16 (31 Jul 2026). Wheat: PIB, procurement RMS 2024–25 as of 24 May 2024, via the press (to verify): Punjab 124.26 + Haryana 71.49 of 262.48 lakh tonnes (75%)." },
+  { kick: "India", h: "SHIFTING GROUND", sub: "FARMLANDS ON AN ENVIRONMENTAL OVERDRAFT", view: () => preView(0, SA.india_bbox, 1.04 / 1.1),
+    cred: ["KRISHNA GOYAL", "M.S. Computational Design Practices, Columbia GSAPP", "Colloquium 2 · Laura Kurgan, Lorenzo Villaggi · Fall 2026", "Review 3: Propose · 10 December 2026"] },
 ] : [];
-S.pre = PRE.length;                                   // PRE.length = the title page (Punjab)
-function preView(i, b, grow) {                       // Tune → Layout → Camera: zoom (× the fit) and shift (share of the screen) per view
-  const v = fitView(b, grow / (TU["pre" + i + "Z"] || 1)); return { ...v, tx: v.tx + (TU["pre" + i + "X"] || 0) * MW, ty: v.ty + (TU["pre" + i + "Y"] || 0) * MH };
+S.pre = PRE.length;                                   // 0 = the title screen; PRE.length = the steps
+function preView(i, b, grow, free) {                 // Tune → Layout → Camera: zoom (× the fit) and shift (share of the screen) per view (0 India, 1 the belt)
+  const v = fitView(b, grow / (TU["pre" + i + "Z"] || 1), free); return { ...v, tx: v.tx + (TU["pre" + i + "X"] || 0) * MW, ty: v.ty + (TU["pre" + i + "Y"] || 0) * MH };
 }
-function fitView(b, grow = 1) {                       // as punjabView: the box in the space right of the card
-  const w = (b[2] - b[0]) * grow, h = (b[3] - b[1]) * grow, left = Math.min(MW * 0.42, 720 * Math.min(1, MW / 1920, MH / 1080));
-  const aw = Math.max(100, MW - left - 60), ah = Math.max(100, MH - 140), k = Math.min(aw / w, ah / h);
-  return { k, tx: left + 30 + aw / 2 - (b[0] + b[2]) / 2 * k, ty: 70 + ah / 2 - (b[1] + b[3]) / 2 * k };
+function fitView(b, grow = 1, free = false) {         // as punjabView: the box in the space right of the title card; free (the steps): the same
+  const w = (b[2] - b[0]) * grow, h = (b[3] - b[1]) * grow, left = Math.min(MW * 0.42, 720 * Math.min(1, MW / 1920, MH / 1080));   // zoom, centred on the screen
+  const aw = Math.max(100, MW - left - 60), ah = Math.max(100, MH - 140), k = Math.min(aw / w, ah / h);                              // as the crop step's map is
+  return { k, tx: (free ? MW / 2 : left + 30 + aw / 2) - (b[0] + b[2]) / 2 * k, ty: 70 + ah / 2 - (b[1] + b[3]) / 2 * k };
 }
+const grainView = st => st.scene === "belt" ? preView(1, SA.belt_bbox, 1.7, true) : fitView(PJ.punjab_bbox, 1, true);   // HOOK COPY (10 Dec)
 function preCard(i) {
-  const box = $("preBox"), ib = $("introBox");
-  if (i >= PRE.length) { box.hidden = true; ib.style.visibility = ""; return; }   // the title card stays laid out throughout, so the tuning measures it right
+  const box = $("preBox"), ib = $("introBox"); ib.style.visibility = "hidden";   // #introBox holds no words now: it is the title card's tuned place (Layout)
+  if (i >= PRE.length) { box.hidden = true; return; }
   const P = PRE[i];
-  box.innerHTML = `<div class="kicker">${P.kick}</div><h1>${P.h}</h1>${P.p.map(t => `<p>${t}</p>`).join("")}<div class="src">Source: ${P.src}</div>`;
-  ib.style.visibility = "hidden"; box.hidden = false; placePre();
+  box.innerHTML = `<div class="kicker">${P.kick}</div><h1>${P.h}</h1><div class="sub">${P.sub}</div><div class="cred">${P.cred.map((t, j) => `<p${j ? "" : ' class="name"'}>${t}</p>`).join("")}</div>`;
+  box.hidden = false; placePre();
 }
 function placePre() { if (window.__tune) window.__tune.apply(); }   // the card's size, place, colours and edited words: layers_tune.js (apply → placePreBox)
 addEventListener("resize", () => setTimeout(placePre, 50));
-function goPre(i, instant) {
-  i = Math.max(0, Math.min(PRE.length, i)); S.pre = i; const P = PRE[i], v = P ? P.view() : punjabView();
-  const to = { pre: P ? 1 : 0, saI: P && P.I ? 1 : 0, saB: P && P.B ? 1 : 0 };
-  if (instant) { Object.assign(S.t, to); S.flight = null; Object.assign(S, v); preCard(i); for (const b of ["preBox", "introBox"]) $(b).style.opacity = ""; dirty = true; return; }
-  const fly = TU.preFly || 2600; for (const k in to) tween(S.t, k, to[k], fly * (TU.preFade || 0.6));
-  for (const b of ["preBox", "introBox"]) $(b).style.opacity = 0;             // the card fades out, the camera flies, the next card fades in
-  flyLong(v, fly);
-  clearTimeout(goPre.t); goPre.t = setTimeout(() => { preCard(i); for (const b of ["preBox", "introBox"]) $(b).style.opacity = ""; }, fly * (TU.preCardAt || 0.58));
-}
 
 addEventListener("message", e => { const m = e.data || {}; if (!m.hookCmd) return;
   if (m.hookCmd === "title") showIntro();
   if (m.hookCmd === "goto") { const i = STEPS.findIndex(q => q.id === m.id);   // straight to a step, as if arrived there (back from the section)
-    S.t.intro = 0; S.t.pre = S.t.saI = S.t.saB = 0; S.pre = PRE.length; preCard(PRE.length); S.flight = null; $("intro").hidden = true; document.body.classList.remove("intro"); goStep(i < 0 ? 0 : i);
-    for (const q of anim) q.obj[q.key] = q.to; anim.length = 0; dirty = true; }
+    clearTimeout(showIntro.t); S.pre = PRE.length; preCard(PRE.length); $("intro").hidden = true; $("intro").classList.remove("flying"); document.body.classList.remove("intro");
+    goStep(i < 0 ? 0 : i, false, { instant: true }); }
   if (m.hookCmd === "key") dispatchEvent(new KeyboardEvent("keydown", { key: m.key })); });
 let TALK = true;
 function setTalk(v) { TALK = v; document.body.classList.toggle("talk", v); poke(); flash(v ? "Presenter mode: no idle reset" : "Exhibition mode: idle reset after 90 s"); }
 function flash(t) { const el = $("modeflash"); if (!el) return; el.textContent = t; el.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(() => { el.hidden = true; }, 1800); }
+const SWAP_OUT = 260;                               // smoothness (10 Dec): the caption's fade-out (0.25 s in index.html) and a frame
 const LATER_MS = 1600;                              // a step's second moment (the merged step: the rice arrives on the ground)
+// PACE (10 Dec, Krishna: "the zoom and the transitions from step 3 onwards to the sixth are coming out a little quick"): a move between
+// Sangrur–Barnala, Pumped, Burnt and On the ground (either way) runs PACE times slower: the zoom (1.4 s), the layers' fades (0.9 s; the red
+// dots 1.4 s), the card's return and the second moment. ?pace=1 is as before; ?pace=1.2 … 2 to try others. Other moves are unchanged.
+const PACE_IDS = new Set(["blocks", "pumped", "burnt", "wells"]);
+const PACE = Q.has("pace") ? Math.max(0.5, Math.min(3, +Q.get("pace") || 1)) : 1.4;
 function poke() { clearTimeout(idleT); if (TALK) return; if ($("tune").hidden) idleT = setTimeout(() => { $("drawer").hidden = true; $("tip").style.display = "none"; showIntro(); }, IDLE_MS); }
-function goStep(n, quiet) {
+// o (HOOK COPY, 10 Dec): from: "title" (→ on India); cam: false (layers and year only; showIntro sets the camera); instant (no animation: ?goto, ?step)
+function goStep(n, quiet, o = {}) {
+  const prev = STEPS[S.step];
   S.step = Math.max(0, Math.min(STEPS.length - 1, n)); const st = STEPS[S.step];
   clearTimeout(S.laterT); S.waiting = false;
-  renderNav(); renderCap();
+  S.pace = !o.instant && prev && prev !== st && PACE_IDS.has(prev.id) && PACE_IDS.has(st.id) ? PACE : 1;   // PACE: steps 3–6
+  // SMOOTHNESS (10 Dec, Round 2 Part 2): one press, one change. The caption, key and callout fade out (0.25 s, body.swap), change out of sight,
+  // and fade back in (0.4 s) when the camera has landed; the old card no longer changes words in front of the audience, and the new one
+  // never arrives before the camera stops. Instant (?step, back from the section) and quiet changes are as before.
+  const soft = !quiet && !o.instant; clearTimeout(S.swapT); clearTimeout(S.swapIn);
+  if (soft) { document.body.classList.add("swap"); S.hold = true; } else { document.body.classList.remove("swap", "swapnav"); S.hold = false; }
+  renderNav(); if (!soft) renderCap();
+  document.body.classList.toggle("grain", !!st.scene);   // HOOK COPY: the grain steps: no zoom stack, the map not draggable (as under the old title page)
   if (quiet) return;
+  S.xLate = null;                                       // zoom pass: a new step takes the photos over from where they are
   S.waiting = !!st.later;
   stopPlay();
   S.inStep = true; for (const l of LAYERS) { const v = !!st.on[l.id] && !(st.later && st.later.on[l.id]); if (S.on[l.id] !== v) setLayer(l.id, v); } S.inStep = false;
-  const g = st.ghost || {}; tween(S.t, "gRice", g.rice || 0, 900); tween(S.t, "gUnits", g.units || 0, 900); tween(S.t, "dim", st.dim || 0, 900); tween(S.t, "border", st.border || 0, 900);
+  // ZOOM PASS (10 Dec): tweenOnly, so the newest press wins. With tween() both fades ran and the older won each frame; when one long frame
+  // ended both (2x screen, ~400 ms), the older one was applied last: Punjab →→ landed on Pumped with Sangrur–Barnala's dimming and outlines.
+  const g = st.ghost || {}; tweenOnly(S.t, "gRice", g.rice || 0, 900 * S.pace); tweenOnly(S.t, "gUnits", g.units || 0, 900 * S.pace); tweenOnly(S.t, "dim", st.dim || 0, 900 * S.pace); tweenOnly(S.t, "border", st.border || 0, 900 * S.pace);
   setYear(st.year);
-  FIT = fitSite(); const to = st.view === "belt" ? FIT : st.view === "fire" ? fitBox(T.fireBox, .02) : null; if (to) flyTo(to);
+  FIT = fitSite(); const to = st.scene ? grainView(st) : st.view === "belt" ? FIT : st.view === "fire" ? fitBox(T.fireBox, .02) : null;
+  let wait = 0, land = 0;                                // the flight's length: a step's second moment (later) counts from the landing; land: when the card comes back
+  if (o.cam !== false) { const sc = SCENE[st.scene || "map"];
+    if (o.instant) { stopCam(); clearTimeout(S.satT); Object.assign(S.t, sc); if (to) Object.assign(S, to); }
+    else if (o.from === "title" || prev.scene || st.scene) {   // HOOK COPY (10 Dec): to, from or between the grain steps, one long flight, as the title page's
+      const long = prev.id === "punjab" && st.id === "blocks" && o.from !== "title", fly = long ? 5000 : TU.preFly || 2600;   // Punjab → the 11 blocks: the old 5 s flight
+      const late = !!to && sc.saX - S.t.saX > 0.5 && to.k / S.k > 1.5;   // zoom pass: the photos coming in on a zoom-in swap late (photoLate)
+      for (const k in sc) if (!SATK[k] && !(late && k === "saX")) tweenOnly(S.t, k, sc[k], long && k === "intro" ? 4200 : fly * (TU.preFade || 0.6));
+      satHandover(sc, fly * (TU.preFade || 0.6), fly);
+      if (to) flyLong(to, fly); if (late) photoLate(); wait = fly; land = fly; }
+    else { for (const k in sc) tweenOnly(S.t, k, sc[k], 900 * S.pace);
+      // SMOOTHNESS (10 Dec, Round 2 Part 2): a big zoom (Pumped ↔ Burnt ↔ On the ground: ×8.6) flies in even steps of zoom (flyLong, as the
+      // grain steps do), same 1.4 s, same start and end. flyTo eased the scale itself, so a zoom-out did most of its zooming in the last
+      // frames (up to ×1.66 between two frames). Small moves keep flyTo.
+      if (to) { const still = Math.abs(to.k / S.k - 1) < 1e-4 && Math.abs(to.tx - S.tx) < 0.5 && Math.abs(to.ty - S.ty) < 0.5;   // same view (Sangrur–Barnala ↔ Pumped): the card does not wait on a flight
+        if (Math.abs(Math.log(to.k / S.k)) > Math.log(1.5)) flyLong(to, 1400 * S.pace); else flyTo(to, 1400 * S.pace); land = still ? 0 : 1400 * S.pace; } } }
   // HOOK COPY (9 Dec): the wells caption counts the wells in view, and the talk now reaches it from Burnt's close-up, so it is written for
   // where the camera is going, not where it is mid-flight (it read "The 2 wells" until the camera landed)
   const capAt = () => { if (!to) return renderCap(); const o = { k: S.k, tx: S.tx, ty: S.ty }; Object.assign(S, { k: to.k, tx: to.tx, ty: to.ty });
     try { renderCap(); } finally { Object.assign(S, o); } };
-  setTimeout(() => { capAt(); renderKey(); }, 60);
-  if (st.later) { const i = S.step, L = st.later; S.laterT = setTimeout(() => { if (S.step !== i) return; S.waiting = false;
+  S.swapT = setTimeout(() => { S.hold = false; capAt(); renderKey(); }, soft ? SWAP_OUT : 60);
+  if (soft) S.swapIn = setTimeout(() => document.body.classList.remove("swap", "swapnav"), Math.max(SWAP_OUT + 20, land));
+  if (st.later) { const i = S.step, L = st.later, P = S.pace; S.laterT = setTimeout(() => { if (S.step !== i) return; S.waiting = false;
     S.inStep = true; for (const id in L.on) setLayer(id, true); S.inStep = false;
-    if (L.dim != null) tween(S.t, "dim", L.dim, 900); if (L.border != null) tween(S.t, "border", L.border, 900); renderKey(); dirty = true; }, LATER_MS); }
+    if (L.dim != null) tweenOnly(S.t, "dim", L.dim, 900 * P); if (L.border != null) tweenOnly(S.t, "border", L.border, 900 * P); renderKey(); dirty = true; }, LATER_MS * P + wait); }
+  if (o.instant) { for (const q of anim) q.obj[q.key] = q.to; anim.length = 0; dirty = true; }
 }
 function startPlay() { stopPlay(); let Y = S.year >= 2026 ? 2017 : S.year; setYear(Y);
   S.playing = setInterval(() => { Y++; if (Y > 2026) return stopPlay(); setYear(Y); }, 1100); $("play").textContent = "■ Stop"; }
@@ -924,15 +1052,15 @@ function stopPlay() { if (S.playing) clearInterval(S.playing); S.playing = null;
 function zoomAt(f, mx, my) { const k = Math.max(FIT.k, Math.min(FIT.k * 16, S.k * f)); const r = k / S.k;
   S.tx = mx - (mx - S.tx) * r; S.ty = my - (my - S.ty) * r; S.k = k; dirty = true; }
 function bind() {
-  const mw = $("mapwrap"); let drag = null;
-  mw.addEventListener("wheel", e => { e.preventDefault(); const r = mw.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
-  mw.addEventListener("mousedown", e => { drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty }; mw.classList.add("drag"); });
+  const mw = $("mapwrap"); let drag = null; const still = () => document.body.classList.contains("grain");   // HOOK COPY: the grain steps' maps hold still
+  mw.addEventListener("wheel", e => { e.preventDefault(); if (still()) return; const r = mw.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  mw.addEventListener("mousedown", e => { if (still()) return; drag ={ x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty }; mw.classList.add("drag"); });
   addEventListener("mouseup", () => { drag = null; mw.classList.remove("drag"); });
   addEventListener("mousemove", e => {
     const r = mw.getBoundingClientRect();
     if (drag) { S.tx = drag.tx + e.clientX - drag.x; S.ty = drag.ty + e.clientY - drag.y; dirty = true; $("tip").style.display = "none"; return; }
     if (e.target.closest && e.target.closest("#secwrap")) return;
-    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && !e.target.closest("#zoom,#drawer,#key,#cap,#stepnav,#intro,#tune")) hover(e.clientX - r.left, e.clientY - r.top, e.clientX, e.clientY);
+    if (!still() && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && !e.target.closest("#zoom,#drawer,#key,#cap,#stepnav,#intro,#tune")) hover(e.clientX - r.left, e.clientY - r.top, e.clientX, e.clientY);
     else $("tip").style.display = "none";
   });
   $("secwrap").addEventListener("mousedown", e => { drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty }; });
@@ -953,17 +1081,14 @@ function bind() {
     if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable || !$("tune").hidden && (e.key === "ArrowLeft" || e.key === "ArrowRight") && document.body.classList.contains("tune-edit")) return;
     if (e.key === "m" || e.key === "M") return S.menu(); if (e.key === "s" || e.key === "S") return setSec(S.sec === "bottom" ? "right" : "bottom"); if (e.key === "Escape") return S.menu(false);
     if (e.key === "p" || e.key === "P") return;   // HOOK COPY: always presenter mode
-    const onIntro = !$("intro").hidden, fwd = e.key === "ArrowRight" || e.key === "PageDown", bwd = e.key === "ArrowLeft" || e.key === "PageUp";
-    if ((fwd || bwd) && onIntro) { e.preventDefault(); if ($("intro").classList.contains("flying")) return;   // HOOK COPY: India -> belt -> Punjab -> the steps
-      if (fwd) return S.pre < PRE.length ? goPre(S.pre + 1) : hideIntro(0);
-      return S.pre > 0 ? goPre(S.pre - 1) : HOOK({ back: 1 }); }
+    const onIntro = document.body.classList.contains("intro"), fwd = e.key === "ArrowRight" || e.key === "PageDown", bwd = e.key === "ArrowLeft" || e.key === "PageUp";
+    if ((fwd || bwd) && onIntro) { e.preventDefault(); return fwd ? leaveTitle() : HOOK({ back: 1 }); }   // HOOK COPY (10 Dec): India → the belt (a step)
     if (fwd && S.step === LAST) { e.preventDefault(); return HOOK({ next: 1 }); }   // HOOK COPY: after the wells, the soil section
     if (fwd) goStep(S.step + 1); else if (bwd) { if (S.step === 0) showIntro(); else goStep(S.step - 1); }
     else if (e.key === "e" || e.key === "E") goStep(STEPS.length - 1); else if (e.key === "+" || e.key === "=") zoomAt(1.6, MW / 2, MH / 2);
     else if (e.key === "-") zoomAt(1 / 1.6, MW / 2, MH / 2); else if (e.key === "0") { FIT = fitSite(); flyTo(FIT, 900); } else if (e.key === "y" || e.key === "Y") S.playing ? stopPlay() : startPlay();
   });
   addEventListener("resize", () => { resize(); dirty = true; });
-  $("intro").querySelector(".start").onclick = () => hideIntro(0); $("intro").querySelector(".free").onclick = () => hideIntro(STEPS.length - 1);
   for (const ev of ["mousemove", "mousedown", "wheel", "keydown", "touchstart"]) addEventListener(ev, poke, { passive: true }); document.body.classList.toggle("talk", TALK); poke();
 }
 
@@ -971,19 +1096,34 @@ function bind() {
 $("credit").innerHTML = "Satellite: Sentinel-2 cloudless 2023 by EOX IT Services GmbH (s2maps.eu; contains modified Copernicus Sentinel data 2023), CC BY-NC-SA 4.0. Rivers, canals, drains, borders: © OpenStreetMap contributors, ODbL. Draft interface: Claude's pass, to Krishna's brief. Frame: drawing kit, 1 mm = 200 m, UTM 43N.";
 buildLines(); document.body.classList.toggle("sec-bottom", S.sec === "bottom"); document.body.classList.add("panel-off"); document.body.classList.toggle("sat-dark", S.base === "dark");
 resize(); Object.assign(S, FIT); setSec(S.sec); ticks(); renderLegend(); setYear(2026); bind();
-// ?step=N opens at a step (1-based; for print checks); &instant skips the animations
+// ?step=N opens at a step, without the title screen (1-based, 1 = the belt; for print checks); &instant skips the animations
 const st0 = Math.max(1, +(Q.get("step") || 1)) - 1;
-goStep(st0);
-if (!Q.get("step") && !Q.has("instant")) showIntro();
-if (PRE.length && !Q.get("step") && !Q.has("instant") && !Q.get("goto")) { goPre(0, true); setTimeout(placePre, 300); setTimeout(placePre, 1500); }   // HOOK COPY: the talk opens on India (placed again once the tuning has loaded)
 if (Q.get("goto")) dispatchEvent(new MessageEvent("message", { data: { hookCmd: "goto", id: Q.get("goto") } }));   // ?goto=wells: back from the section
+else if (PRE.length && !Q.get("step") && !Q.has("instant")) { showIntro(true); setTimeout(placePre, 300); setTimeout(placePre, 1500); }   // HOOK COPY: the talk opens on India (placed again once the tuning has loaded)
+else goStep(st0, false, { instant: true });
 if (Q.has("instant")) { stopPlay(); for (const a of anim) a.t0 = -1e9; if (Q.get("year")) setYear(+Q.get("year")); }
 requestAnimationFrame(frame);
+// ZOOM PASS (9 Dec): what a zoom draws is ready before the first press: the dot stamps and the fire slices' sample maps for every dot size the
+// talk reaches (up to the Burnt close-up's largest dot, with 10% to spare), built 2.5 s after load in 8 ms slices between frames. Before, they
+// were built on the first flights that needed them, inside those flights' frames.
+function prebuild() {
+  const d = S.dpr, kMax = Math.max(2 * TU.pitch, fitBox(T.fireBox, .02).k) * 1.1, hi = Math.ceil(TU.riceR * kMax * d * RQ), lo = Math.round(1.6 * d * RQ) - 1;
+  let rq = 1, ph = 0; prebuild.t0 = performance.now();
+  (function slice() { const t = performance.now();
+    while (rq <= hi && performance.now() - t < 8) { stampOf(rq, ph); if (rq >= lo) anglesOf(rq, ph); if (++ph === 16) { ph = 0; rq++; } }
+    if (rq <= hi) setTimeout(slice, 16); else prebuild.done = { ms: Math.round(performance.now() - prebuild.t0), sizes: hi }; })();
+}
+const startPrebuild = () => setTimeout(prebuild, 2500);
+if (document.readyState === "complete") startPrebuild(); else addEventListener("load", startPrebuild);
+addEventListener("resize", () => { clearTimeout(prebuild.r); prebuild.r = setTimeout(prebuild, 600); });   // full screen after load: the larger sizes too (built ones are skipped)
 // canvas text (title-page names, the section panel) drawn before Inter has loaded falls back to another face and stays so: redraw once it is in
 if (document.fonts) { document.fonts.ready.then(() => { dirty = true; }); document.fonts.addEventListener("loadingdone", () => { dirty = true; }); }
-window.__layers = { S, BL, T, PYR, drawBase, redraw: () => { dirty = true; },
+window.__layers = { S, BL, T, PYR, drawBase, wellsStep: LAST, sectorOf, anglesOf, prebuild, caches: CACHES,   // zoom pass: sectorOf etc. for checks   // wellsStep: the flip preloads the section there (flip_canvas.js)
+  redraw: () => { dirty = true; },
   settle: () => { for (const q of anim) q.obj[q.key] = q.to; anim.length = 0; },
-  PRE, rePre: () => { if (PRE[S.pre] && !S.flight && S.t.pre > 0.99) { Object.assign(S, PRE[S.pre].view()); dirty = true; } },   // Tune: re-frame the India or belt view live
-  draw: () => { drawMap(); drawSection(); placeLines(); placeLabels(); placeCall(); }, goStep, unitDots, beltStage, setTalk, talk: () => TALK, STEPS, STEPS_U: STEPS, showIntro, hideIntro, punjabView, stepFlight,
-  labelBoxes, callText: k => { const A = callAnchor(k); return A ? A.t : ""; } };     // for checking in the console and for layers_tune.js
+  PRE, rePre: () => { if (S.flight || anim.some(q => q.obj === S)) return;   // Tune (and a resize): re-frame the India view or the grain steps live
+    const st = STEPS[S.step], v = document.body.classList.contains("intro") ? PRE[0] && PRE[0].view() : st.scene ? grainView(st) : null; if (v) { Object.assign(S, v); dirty = true; } },
+  draw: () => { drawMap(); drawSection(); placeLines(); placeLabels(); placeCall(); }, goStep, unitDots, beltStage, setTalk, talk: () => TALK, STEPS, STEPS_U: STEPS, showIntro, leaveTitle, punjabView, stepFlight,
+  labelBoxes, callText: k => { const A = callAnchor(k); return A ? A.t : ""; },     // for checking in the console and for layers_tune.js
+  ringOf, flipRows };   // HOOK COPY (Round 2): the flip's rings (flip_canvas.js)
 })();

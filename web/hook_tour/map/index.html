@@ -1,12 +1,16 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script>/* talk site (build_talk_site.py): no browser storage, tuning panels off */(function () { var none = { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {}, clear: function () {}, key: function () { return null; }, length: 0 }; try { Object.defineProperty(window, "localStorage", { value: none, configurable: true }); Object.defineProperty(window, "sessionStorage", { value: none, configurable: true }); } catch (e) {} addEventListener("keydown", function (e) { var t = e.target; if ((e.key === "t" || e.key === "T") && !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "")))) e.stopImmediatePropagation(); }, true); })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The belt, layer by layer</title>
 <!-- HOOK COPY: the talk's copy of the exhibition map (web/layers): Krishna's design and tuning, Claude's code. What differs: README.md here.
      The map's notes, sources and data builds: ../../layers/README.md. -->
 <link rel="stylesheet" href="../../fonts/inter.css">   <!-- HOOK COPY: one level deeper than web/layers -->
+<!-- ZOOM PASS (9 Dec): both Latin faces of Inter are fetched at page load, before any text needs them. A browser extension on the test
+     machine delayed the italic until the first italic caption (42.8 s into the talk), which redraws the card's title in front of the audience. -->
+<link rel="preload" href="../../fonts/inter/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/inter/inter-latin-wght-italic.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 :root {
   --ink: rgb(52,27,20); --ink2: rgba(52,27,20,.62); --ink3: rgba(52,27,20,.38); --paper: rgb(244,240,231);
@@ -136,7 +140,7 @@ body.sec-bottom:not(.panel-off) #key, body.sec-bottom:not(.panel-off) #cap { bot
 #key.tab .ktab:hover .krows + .kh, #key.tab.open .krows + .kh { border-top: 1px solid rgba(255,255,255,.15); padding-top: 7px; margin-top: 2px; }
 /* callouts: a box at its mark's height, the line level (Krishna, 2 Dec); the white edge faces the mark */
 #call { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
-#call[hidden] { display: none; }
+#call[hidden] { display: none; }   /* (smoothness, 10 Dec: placeCall fades it with .off instead) */
 #call .cl { position: absolute; left: 0; top: 0; overflow: visible; }
 #call .cl circle { fill: none; stroke: #fff; stroke-width: 1.6; }
 #call .cb { position: absolute; width: calc(var(--callW, 230px) * var(--callK, 1)); background: var(--callBg, rgba(0,0,0,.88)); color: var(--callC, #fff); text-transform: var(--callCase, none); font-style: var(--callI, normal); font-size: calc(13.5px * var(--callK, 1)); line-height: 1.38; padding: 9px 11px; border-left: 3px solid #fff; }
@@ -144,24 +148,31 @@ body.sec-bottom:not(.panel-off) #key, body.sec-bottom:not(.panel-off) #cap { bot
 body.nocall #call { display: none !important; }
 
 /* the title page: what this is, before anything else (Losing Ground's first screen) */
-#intro { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; padding: 0 0 70px 70px; background: linear-gradient(90deg, rgba(0,0,0,.78), rgba(0,0,0,.15) 60%, rgba(0,0,0,0)); transition: background .7s; }
+/* SMOOTHNESS (10 Dec, Round 2 Part 2): the left dimming is its own layer and fades (0.7 s). A gradient cannot be animated in CSS, so the old
+   "transition: background" switched it off in one frame when → left the title. Same gradient, same place. */
+#intro { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; padding: 0 0 70px 70px; }
+#intro::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,.78), rgba(0,0,0,.15) 60%, rgba(0,0,0,0)); transition: opacity .7s; }
 #intro[hidden] { display: none; }
 #intro .box { max-width: 620px; color: #fff; transition: opacity .6s; }
-#intro.flying { background: transparent; cursor: wait; } #intro.flying .box { opacity: 0; pointer-events: none; }
-#intro .flynote { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); color: rgba(255,255,255,.85); font: 600 13px Inter, sans-serif;
-  letter-spacing: .2em; text-transform: uppercase; opacity: 0; transition: opacity .6s .3s; white-space: nowrap; }
-#intro.flying .flynote { opacity: 1; }
-body.intro #cap, body.intro #stepnav, body.intro #key, body.intro #call, body.intro #zoom { display: none !important; }
-#intro .kicker { color: rgb(240,70,64); font-size: 13px; letter-spacing: .18em; }
+#intro.flying { cursor: wait; } #intro.flying::before { opacity: 0; } #intro.flying .box { opacity: 0; pointer-events: none; }
+/* SMOOTHNESS (10 Dec): the step chrome fades instead of appearing or vanishing (it was display: none). body.swap: a step change is under way,
+   the caption, key and callout fade out (0.25 s) and come back (0.4 s) once the camera has landed (layers.js, goStep); swapnav: the same
+   for the tabs, when → leaves the title. */
+#cap, #stepnav, #key, #call { transition: opacity .4s ease, visibility 0s linear 0s; }
+#zoom { transition: right .9s cubic-bezier(.45,0,.55,1), opacity .4s ease, visibility 0s linear 0s; }
+body.intro #cap, body.intro #stepnav, body.intro #key, body.intro #call, body.intro #zoom, body.grain #zoom,
+body.swap #cap, body.swap #key, body.swap #call, body.swapnav #stepnav, #call.off { opacity: 0 !important; visibility: hidden !important; transition: opacity .25s ease, visibility 0s linear .25s; }
+#stepnav button { transition: background-color .3s, color .3s, border-color .3s; }
 #intro h1 { font-size: 54px; line-height: 1.02; margin: 10px 0 16px; font-weight: 800; font-style: italic; letter-spacing: -.01em; }
 #intro p { font-size: 19px; line-height: 1.45; color: rgba(255,255,255,.9); margin: 0 0 12px; }
-#intro .go { display: flex; gap: 12px; margin-top: 22px; }
-#intro button { font: 700 15px Inter, sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: 14px 24px; cursor: pointer; border: 1px solid #fff; }
-#intro .start { background: #fff; color: #000; } #intro .free { background: none; color: #fff; }
-#intro .go { display: none; }   /* HOOK COPY (Krishna, 9 Dec): no Begin / Skip in the talk; the clicker's → starts the flight */
-#preBox .src { font-size: 12px; line-height: 1.45; color: rgba(255,255,255,.55); margin-top: 16px; }   /* HOOK COPY: the India and belt cards carry their sources */
-#preBox p b { color: #fff; }
-#intro .note { font-size: 12px; color: rgba(255,255,255,.55); margin-top: 18px; }
+/* HOOK COPY (10 Dec, Krishna, hub): the title screen (India). Sizes and colours: Tune → Text → Title screen (layers_tune.js sets them).
+   Round 2: the kicker INDIA (white), SHIFTING GROUND (the map's red), the subtitle, then the credit lines where the two numbers were. */
+#preBox .kicker { font-size: 13px; letter-spacing: .18em; color: #fff; }
+#preBox h1 { margin: 10px 0 12px; color: rgb(240,70,64); }
+#preBox .sub { font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: .06em; color: #fff; margin: 0 0 22px; }
+#preBox .cred p { font-size: 18px; line-height: 1.45; color: #fff; margin: 0; font-weight: 400; }
+#preBox .cred p.name { font-weight: 700; letter-spacing: .06em; }
+#cap p + p { margin-top: 8px; }   /* HOOK COPY: the belt's card has two paragraphs */
 
 /* tuning panel (T): tabs, groups, editable text, draggable panels, callouts and labels */
 #tune { position: fixed; top: 16px; right: calc(var(--panel) + 56px); z-index: 30; width: 330px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden;
@@ -227,14 +238,9 @@ body.tune-edit [contenteditable="true"] { outline: 1px dashed #ffd84a; outline-o
 <div id="key" hidden></div>
 <div id="stepnav" hidden></div>
 <div id="cap" hidden></div>
-<div id="intro" hidden><div class="box" id="introBox">
-  <div class="kicker">Shifting Ground · Sangrur and Barnala, Punjab</div>
-  <h1>The rice, the water under it, and the fire after it</h1>
-  <p>Eleven blocks in Punjab grow rice through the summer monsoon on water pumped from under the fields. This map builds up one layer at a time: the rice, the water it takes beyond what the ground gives back, how far that water has fallen, and the burning that ends each season.</p>
-  <p>Five short steps, about two minutes. Then explore it yourself.</p>
-  <div class="go"><button class="start">Begin →</button><button class="free">Skip to explore</button></div>
-  <div class="note">Draft interface for review. Every number on it is linked to its source; hover any dot or well.</div>
-</div><div class="box" id="preBox" hidden></div><div class="flynote">Punjab, India &nbsp;→&nbsp; Sangrur and Barnala: 11 blocks</div></div>
+<!-- HOOK COPY (10 Dec): the title screen is India (#preBox, written by layers.js). #introBox is empty: it keeps the title card's tuned place.
+     The Punjab title page's words went to the Punjab step's card (layers.js STEPS); its Begin / Skip, "Five short steps…" and "Draft interface…" are gone. -->
+<div id="intro" hidden><div class="box" id="introBox"></div><div class="box" id="preBox" hidden></div></div>
 <div id="tune" hidden></div>
 <div id="modeflash" hidden></div>
 <div id="tip"></div>
@@ -246,8 +252,8 @@ body.tune-edit [contenteditable="true"] { outline: 1px dashed #ffd84a; outline-o
 <script src="data/water_lines.js?v=1"></script>
 <script src="data/borders.js?v=1"></script>
 <script src="data/flip_data.js?v=1"></script>   <!-- HOOK COPY: the wells flip (build_flip_data.py) -->
-<script src="flip_canvas.js?v=2"></script>
-<script src="layers.js?v=p6"></script>
-<script src="layers_tune.js?v=p4"></script>
+<script src="flip_canvas.js?v=7"></script>
+<script src="layers.js?v=p21"></script>
+<script src="layers_tune.js?v=p6"></script>
 </body>
 </html>
