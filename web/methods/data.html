@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><script>/* talk site (build_talk_site.py): no browser storage, tuning panels off */(function () { var none = { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {}, clear: function () {}, key: function () { return null; }, length: 0 }; try { Object.defineProperty(window, "localStorage", { value: none, configurable: true }); Object.defineProperty(window, "sessionStorage", { value: none, configurable: true }); } catch (e) {} addEventListener("keydown", function (e) { var t = e.target; if ((e.key === "t" || e.key === "T") && !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "")))) e.stopImmediatePropagation(); }, true); })();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shifting Ground: data, provenance and politics</title>
+<link rel="stylesheet" href="../fonts/inter.css">
+<link rel="stylesheet" href="text.css">
+<!-- Section i (20 Dec 2026, Krishna). From Data_Verification/DATA_LEDGER.md, its folder READMEs and CRIT_WEEK/FACT_SHEET.md. No figure here that is not in those files. -->
+</head>
+<body>
+<main>
+  <div class="kick">Data</div>
+  <h1>Provenance and politics</h1>
+  <p class="lead">Where each figure comes from, how sure it is, and what it cannot say.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Data</th><th>Who made it</th><th>How sure</th><th>What it cannot say</th></tr></thead>
+    <tbody>
+    <tr><td><b>Groundwater limit and pumping</b>, by block, 2025–26</td><td><a href="https://ingres.iith.ac.in/">INGRES</a>: Central Ground Water Board (CGWB) with IIT Hyderabad</td><td>Official</td><td>It is a yearly calculation, not a meter on each well. Some blocks repeat almost the same values from one year to the next.</td></tr>
+    <tr><td><b>Depth to water</b>, 1985 to January 2024</td><td>CGWB and state monitoring wells, through the <a href="https://indiadataportal.com/">India Data Portal</a></td><td>Measured</td><td>Few wells in each block, and a changing set. “About six metres to forty” is therefore an estimate.</td></tr>
+    <tr><td><b>Soil layers</b></td><td>CGWB aquifer mapping, Sangrur and Barnala</td><td>Simplified</td><td>The section shows a typical order of layers. It is not a borehole log.</td></tr>
+    <tr><td><b>Rice map</b>, 2021, 10 m</td><td><a href="https://zenodo.org/records/18905953">Open-SARice-10</a></td><td>Modelled, checked</td><td>It shows 80.9% of the eleven blocks under rice. Official crop statistics give 81.9%. It covers one year only.</td></tr>
+    <tr><td><b>Burnt area</b>, 2019–2026</td><td>This project, from Sentinel-2 images</td><td>Measured, a floor</td><td>Scars fade in days, and smoke and cloud hide some, so the totals are too low. Nothing was checked on the ground.</td></tr>
+    <tr><td><b>Fire detections and pass times</b></td><td><a href="https://firms.modaps.eosdis.nasa.gov/">NASA FIRMS</a>; official counts from the <a href="https://creams.iari.res.in/">CREAMS</a> bulletins, ICAR-IARI</td><td>Measured</td><td>A detection is what a satellite saw as it passed. It is not a count of the fires lit.</td></tr>
+    <tr><td><b>Yields and support prices</b></td><td>Ministry of Agriculture crop statistics; <a href="https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260617">Press Information Bureau</a></td><td>Official</td><td>Yields are district averages. Income is gross, not net. The 15% discount on new crops is assumed.</td></tr>
+    <tr><td><b>Water used by each crop</b></td><td>Field studies in Punjab and Haryana; Punjab Agricultural University</td><td>Estimated</td><td>There are few studies, and none from Sangrur or Barnala. Mustard’s figure is an estimate.</td></tr>
+    <tr><td><b>Maize incentive and cost of free power</b></td><td>Press reports of Punjab government figures</td><td>Press, to verify</td><td>I have not yet read the government notice or the tariff order behind them.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="modes">
+    <section><h2>Who measures</h2>
+      <p>Most of this data is made by the governments whose policies it describes. The overdraft is an official finding. I use it for that reason: a policymaker cannot dismiss it as mine. It also means I inherit the state’s categories. The block is an administrative unit, and the aquifer does not stop at its edge.</p></section>
+    <section><h2>What gets counted</h2>
+      <p>The official fire count depends on when satellites pass. NOAA-20 made about 38 detections for every 100 hectares of burn scar in 2022, and about 3 in 2026. Others have published the shift to later burning: ISRO’s Space Applications Centre, iFOREST and Hiren Jethva. My part is to compare the count with the burnt ground. It does not show why the hour changed.</p></section>
+    <section><h2>Who is missing</h2>
+      <p>The Prover’s farmer is invented and built from averages. Rent, debt and labour are not in the model, so it does not speak for a tenant or a farm worker. No farmer’s own account is in these figures. A tool about farmers’ choices should be tested with farmers before anyone uses it to decide.</p></section>
+  </div>
+  <p class="src">Burnt area check: Claude, an AI model, and I each labelled 120 sample points from 2023 and 2025 without seeing the map’s answer. We agreed on 93.5% of the 93 points both could read clearly. NOAA-20 is one of several satellites behind the official count. Base maps: Sentinel-2 cloudless 2023 by EOX (contains modified Copernicus Sentinel data), CC BY-NC-SA 4.0; rivers, canals and borders © OpenStreetMap contributors, ODbL. The photographs in the timeline set the era and are not evidence for a date; their credits are still to be added.</p>
+</main>
+<script src="text.js"></script>
+<script src="../sitebar.js" data-part="data"></script>
+</body>
+</html>

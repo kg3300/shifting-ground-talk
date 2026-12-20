@@ -4,8 +4,9 @@
 (() => {
   const ME = document.currentScript, ROOT = new URL(".", ME.src).href, HERE = ME.dataset.part;
   const TABS = [["map", "Map", "hook_tour/map/index.html"], ["section", "Section", "section/smoke_page.html"], ["collage", "Timeline", "collage/index.html"],
-                ["prover", "Prover", "prover/v3.html"], ["brief", "Brief", "methods/project.html"], ["modes", "Modes of computation", "methods/index.html"], ["design", "Design methods", "methods/design.html"]];
-  const WRITTEN = ["brief", "modes", "design"], embedded = top !== self;      // embedded: the section, inside the map's page after the flip
+                ["prover", "Prover", "prover/v3.html"], ["brief", "Brief", "methods/project.html"], ["modes", "Modes of computation", "methods/index.html"], ["design", "Design methods", "methods/design.html"],
+                ["precedents", "Precedents", "methods/precedents.html"], ["data", "Data", "methods/data.html"]];
+  const WRITTEN = ["brief", "modes", "design", "precedents", "data"], embedded = top !== self;      // embedded: the section, inside the map's page after the flip
   const css = `
   :root { --sb: max(.8px, min(calc(100vw / 1920), calc(100vh / 1080))); }
   #sitebar { position: fixed; z-index: 40; top: calc(8 * var(--sb)); left: var(--sbx, 16px); max-width: calc(100vw - var(--sbx, 16px) - 8px); display: flex; gap: calc(5 * var(--sb)); overflow-x: auto; scrollbar-width: none; transition: opacity .6s; }
@@ -24,7 +25,7 @@
     section: `:root { --sbx: 24px; }`,
     collage: `:root { --sbx: calc(30 * var(--u)); } #card { margin-top: calc(20 * var(--u)); }`,
     prover: `:root { --sbx: calc(var(--ox) + 80 * var(--u)); }`,
-  }[HERE] || `:root { --sbx: clamp(22px, 4.17vw, 80px); } #sitebar { position: absolute; }`);
+  }[HERE] || `:root { --sbx: clamp(22px, 4.17vw, 80px); } body::before { content: ""; position: fixed; z-index: 39; left: 0; right: 0; top: 0; height: calc(46 * var(--sb)); background: #fff; }`);
   const st = document.createElement("style"); st.textContent = css; document.head.append(st);
 
   const bar = document.createElement("nav"); bar.id = "sitebar"; bar.setAttribute("aria-label", "Sections"); if (HERE === "map") bar.className = "dark";
