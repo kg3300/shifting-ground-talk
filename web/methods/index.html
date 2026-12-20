@@ -5,30 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shifting Ground: Modes of Computation</title>
 <link rel="stylesheet" href="../fonts/inter.css">
-<!-- Modes of Computation (20 Dec 2026, Krishna): the last step of the talk site, after Prover page 3. The three words are Krishna's, from the
-     poster; the text is the computational methods draft (Review3_Propose/github_texts_DRAFT.md, section c), brought up to the site as it is.
-     Type, colours and margins are Prover v3's. ← / PageUp goes back to the Prover. -->
-<style>
-  :root { --ink:#000; --ink2:#6b6b6b; --line:#bdbdbd; --red:#c8102e; }
-  * { box-sizing:border-box; }
-  html, body { margin:0; background:#fff; color:var(--ink); font-family:Inter, "Helvetica Neue", Arial, sans-serif; }
-  main { min-height:100vh; max-width:1920px; margin:0 auto; padding:clamp(24px, 4.1vh, 44px) clamp(22px, 4.17vw, 80px) clamp(24px, 3.4vh, 36px); display:flex; flex-direction:column; }
-  a.back { align-self:flex-start; color:var(--ink2); text-decoration:none; font-size:clamp(12px, .73vw, 14px); letter-spacing:.14em; text-transform:uppercase; font-weight:700; padding:6px 0; }
-  a.back:hover, a.back:focus-visible { color:var(--ink); }
-  .kick { margin-top:clamp(28px, 6vh, 64px); color:var(--red); font-size:clamp(12px, .78vw, 15px); letter-spacing:.14em; text-transform:uppercase; font-weight:700; }
-  h1 { margin:10px 0 16px; font-size:clamp(32px, 2.9vw, 56px); line-height:1.04; font-weight:800; font-style:italic; text-transform:uppercase; }
-  .lead { margin:0; max-width:44em; font-size:clamp(17px, 1.15vw, 22px); line-height:1.42; }
-  .modes { margin:clamp(32px, 6.5vh, 70px) 0; display:grid; grid-template-columns:repeat(3, 1fr); gap:clamp(28px, 3.3vw, 64px); }
-  section { border-top:2px solid var(--ink); padding-top:16px; }
-  h2 { margin:0 0 12px; font-size:clamp(21px, 1.5vw, 28px); line-height:1.1; font-weight:800; font-style:italic; text-transform:uppercase; }
-  section p { margin:0; font-size:clamp(16px, 1vw, 19px); line-height:1.5; }
-  .src { margin:auto 0 0; max-width:80em; color:var(--ink2); font-size:clamp(12px, .7vw, 13.5px); line-height:1.5; }
-  @media (max-width:860px) { .modes { grid-template-columns:1fr; } }
-</style>
+<link rel="stylesheet" href="text.css">
+<!-- Modes of Computation (20 Dec 2026, Krishna). The three words are Krishna's, from the poster; the text is the draft of section c (Review3_Propose/github_texts_DRAFT.md), brought up to the site as it is. -->
 </head>
 <body>
 <main>
-  <a class="back" id="back" href="../prover/v3.html?p=3&amp;m=100&amp;w=100">← The Prover</a>
+  <nav><a href="../prover/v3.html?p=3&amp;m=100&amp;w=100">← The Prover</a><a href="project.html">Brief and description</a><a href="index.html">Modes of computation</a><a href="design.html">Design methods</a></nav>
   <div class="kick">Computational methods</div>
   <h1>Modes of computation</h1>
   <p class="lead">My methods are chosen to make a regional statistic experienceable at the scale of one farm, and to keep every assumption visible.</p>
@@ -42,12 +24,6 @@
   </div>
   <p class="src">Where the data is weak, the figure is labelled as estimated or assumed, because I would rather show the uncertainty than hide it. In the Prover, income is gross, not net, and mustard’s irrigation is an estimate. Rice map: Open-SARice-10. Groundwater: CGWB, 2025–26 assessment; well readings end in January 2024. Burnt area: this project’s own mapping, checked blind against imagery (93.5%), not on the ground.</p>
 </main>
-<script>
-// back to the Prover as it was left (its sliders are in its address); opened directly, the link's own address is used
-const back = document.getElementById("back");
-function goBack() { if (/\/prover\/v3\.html/.test(document.referrer) && history.length > 1) history.back(); else location.href = back.href; }
-back.addEventListener("click", e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); goBack(); });
-addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); goBack(); } });
-</script>
+<script src="text.js"></script>
 </body>
 </html>
