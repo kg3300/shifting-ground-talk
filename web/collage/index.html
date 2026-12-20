@@ -468,5 +468,6 @@ load().then(n => {
   addEventListener("click", e => { if (e.button === 0 && !on(e, "button, input, a, select, label, #tune, #panel, #sMap, #map, #crop")) dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown" })); });
   addEventListener("contextmenu", e => { if (on(e, "input, #tune")) return; e.preventDefault(); dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp" })); }); }
 </script>
+<script src="../sitebar.js" data-part="collage"></script>
 </body>
 </html>
