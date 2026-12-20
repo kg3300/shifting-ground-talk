@@ -2,7 +2,7 @@
 
 Krishna Goyal, M.S. Computational Design Practices, Columbia GSAPP, Fall 2026.
 
-In order: [map](web/hook_tour/map/index.html) (India, the Green Revolution belt, Punjab, Sangrur–Barnala, Pumped, Burnt, Underground; the wells flip into the section) → [soil section](web/section/smoke_page.html) → [collage timeline](web/collage/index.html) → [Feasibility Prover](web/prover/v3.html) (three pages; the talk ends on page 3).
+In order: [map](web/hook_tour/map/index.html) (India, the Green Revolution belt, Punjab, Sangrur–Barnala, Pumped, Burnt, Underground; the wells flip into the section) → [soil section](web/section/smoke_page.html) → [collage timeline](web/collage/index.html) → [Feasibility Prover](web/prover/v3.html) (three pages; the talk ends on page 3) → [Modes of Computation](web/methods/index.html) (the computational methods, added 20 Dec).
 Keys: → and ← (or PageDown and PageUp, or a clicker) to move, forward and back through the whole talk.
 
 Fallbacks, in the site but not linked from the talk:
